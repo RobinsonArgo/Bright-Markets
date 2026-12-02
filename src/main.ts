@@ -1,5 +1,6 @@
 import { ItemView, Plugin, type WorkspaceLeaf } from "obsidian";
 import { clearCache } from "./data";
+import { brainScreen } from "./brain";
 import { mapScreen } from "./map";
 import { marketsScreen } from "./markets";
 import { moneyScreen } from "./money";
@@ -17,7 +18,7 @@ const DEFAULTS: Settings = {
 	moneyTab: "budget",
 };
 const TABS: Record<string, [string, Screen]> = {
-	map: ["Map", mapScreen], markets: ["Markets", marketsScreen], positioning: ["Positioning", positioningScreen],
+	map: ["Map", mapScreen], markets: ["Markets", marketsScreen], companies: ["Companies", brainScreen], positioning: ["Positioning", positioningScreen],
 	predictions: ["Predictions", predictionsScreen], attention: ["Attention", attentionScreen], money: ["Money", moneyScreen],
 };
 

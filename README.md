@@ -8,6 +8,7 @@ Market data in one Obsidian tab: a live world map, stock charts, positioning, pr
 | --- | --- |
 | **Map** | **World**: a live scene with one agent for each source and the places it is reading; click one to open it. **Ships**: 28 chokepoints with 90 days of traffic and the change against the past year, plus live ships in the northern Baltic. **From orbit**: heat seen by satellite in the past 24 hours, by region. **Aircraft**: planes in view, turned to their heading, with 357 jets of 175 companies highlighted when they can be heard (a flight isn't evidence of a deal). **Exchanges**, **Earthquakes**, and **Fires & storms**. Backgrounds: dots, dark, satellite, night lights. |
 | **Markets** | Candles, bars, line, area or baseline; one day to all of history; volume, moving averages, Bollinger bands, RSI, log scale; compare up to six symbols in percent. Your own list, plus indexes, ETFs, crypto, currencies, commodities and rates. A heat map of large US companies. |
+| **Companies** | The S&P 500 as a 3D brain, one cluster per sector. The biggest companies' newest SEC filings stream in on the left. Search a ticker or name to fly to it: revenue, recent filings with links, and companies in the same industry (← → to hop). |
 | **Positioning** | How large futures traders are positioned in 27 contracts, each week, for three years. |
 | **Predictions** | What traders think the odds are, by topic, with the day's change. |
 | **Attention** | Wikipedia readership of topics you choose, against their normal level. |
@@ -49,6 +50,8 @@ Your calculator numbers and lists are saved in your vault, in this plugin's own 
 | Futures positioning | CFTC Commitments of Traders |
 | Prediction markets | Polymarket |
 | Attention | Wikimedia page views |
+| Company revenue and filings | SEC EDGAR (data.sec.gov) |
+| S&P 500 list | Built in, from Wikipedia through [datasets/s-and-p-500-companies](https://github.com/datasets/s-and-p-500-companies) (CC BY-SA 4.0) |
 | Map images | Esri; NASA GIBS |
 
 ## Good to know
@@ -57,7 +60,7 @@ Live ship positions cover the northern Baltic only: worldwide ones need a paid f
 
 Numbers come straight from these services and can be late or wrong. This is for learning. It isn't financial advice, and it can't place trades.
 
-The layout is inspired by Andra Markets' videos; no code or data from them is used.
+The layout is inspired by Andra Markets' videos, and the Companies tab by a buildwithbrock video; no code or data from them is used.
 
 ## Build
 

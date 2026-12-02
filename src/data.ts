@@ -4,10 +4,10 @@ import { JETS } from "./jets";
 
 const cache = new Map<string, { at: number; body: unknown }>();
 
-async function get<T>(url: string, minutes = 5): Promise<T> {
+async function get<T>(url: string, minutes = 5, headers?: Record<string, string>): Promise<T> {
 	const hit = cache.get(url);
 	if (hit && Date.now() - hit.at < minutes * 60000) return hit.body as T;
-	const r = await requestUrl({ url, throw: false });
+	const r = await requestUrl({ url, headers, throw: false });
 	if (r.status !== 200) throw new Error(`${new URL(url).hostname} answered ${r.status}`);
 	const body = r.json as T;
 	cache.set(url, { at: Date.now(), body });
@@ -154,6 +154,34 @@ export async function naturalEvents(): Promise<Spot[]> {
 		if (!g || g.type !== "Point") return [];
 		return [{ name: e.title, lat: g.coordinates[1], lon: g.coordinates[0], value: g.magnitudeValue ?? 0, note: `${e.categories[0]?.title ?? "Event"}${g.magnitudeValue ? ` · ${g.magnitudeValue.toLocaleString()} ${g.magnitudeUnit ?? ""}` : ""}`, time: Date.parse(g.date), url: e.link }];
 	}).sort((a, b) => b.time - a.time);
+}
+
+// --- Companies: SEC EDGAR's public data service ---
+const SEC = { "User-Agent": "Bright Markets Obsidian plugin" };
+export interface Revenue { val: number; end: string }
+/** Each company's newest full year of revenue, as it reported it, by SEC number. Banks use a different line. */
+export async function revenues(): Promise<Map<number, Revenue>> {
+	const year = new Date().getFullYear(), out = new Map<number, Revenue>();
+	const tags = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "RevenuesNetOfInterestExpense"];
+	const all = await Promise.allSettled([year - 1, year].flatMap((y) => tags.map((t) => get<{ data: { cik: number; val: number; end: string }[] }>(`https://data.sec.gov/api/xbrl/frames/us-gaap/${t}/USD/CY${y}.json`, 720, SEC))));
+	if (all.every((a) => a.status === "rejected")) throw new Error("data.sec.gov didn't answer");
+	for (const a of all) if (a.status === "fulfilled") for (const x of a.value.data) {
+		const was = out.get(x.cik);
+		if (!was || x.end > was.end || (x.end === was.end && x.val > was.val)) out.set(x.cik, { val: x.val, end: x.end });
+	}
+	return out;
+}
+const ITEMS: Record<string, string> = { "1.01": "new agreement", "1.02": "agreement ended", "2.01": "deal completed", "2.02": "results", "2.03": "new debt", "2.05": "restructuring", "5.02": "executive or director change", "5.07": "shareholder vote", "7.01": "disclosure", "8.01": "other event" };
+export interface Filing { form: string; date: string; what: string; url: string }
+/** A company's 10-K, 10-Q and 8-K filings, newest first. */
+export async function filings(cik: number): Promise<Filing[]> {
+	const d = await get<{ filings: { recent: Record<"accessionNumber" | "filingDate" | "reportDate" | "form" | "items" | "primaryDocument", string[]> } }>(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, "0")}.json`, 60, SEC);
+	const r = d.filings.recent;
+	return r.form.flatMap((form, i) => {
+		if (!["10-K", "10-Q", "8-K"].includes(form)) return [];
+		const what = form === "8-K" ? r.items[i].split(",").map((x) => ITEMS[x]).filter(Boolean).join(", ") || "current report" : `period to ${r.reportDate[i]}`;
+		return [{ form, date: r.filingDate[i], what, url: `https://www.sec.gov/Archives/edgar/data/${cik}/${r.accessionNumber[i].replaceAll("-", "")}/${r.primaryDocument[i]}` }];
+	});
 }
 
 // --- Futures positioning: CFTC Commitments of Traders, weekly ---

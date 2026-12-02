@@ -237,3 +237,8 @@ Copyright (C) 2022-2024 SDR-Enthusiasts, Ramon F. Kolb (kx1t), and contributors
 https://github.com/sdr-enthusiasts/plane-alert-db
 Made available under the Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/
 The list in src/jets.ts is available under the same license.
+
+S&P 500 company list (src/companies.ts)
+From Wikipedia, "List of S&P 500 companies", through https://github.com/datasets/s-and-p-500-companies
+Creative Commons Attribution-ShareAlike 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+Shortened to ticker, name, sector, industry and SEC number. The list in src/companies.ts is under the same license.
