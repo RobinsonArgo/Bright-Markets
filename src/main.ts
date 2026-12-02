@@ -11,7 +11,7 @@ const DEFAULTS: Settings = {
 	tab: "map",
 	watch: ["SPY", "VTI", "QQQ", "AAPL", "NVDA", "BTC-USD"],
 	market: { symbol: "SPY", range: "6M", kind: "candles", ind: ["volume"], compare: "", group: "My list", view: "chart" },
-	map: { base: "dots", layer: "exchanges" },
+	map: { base: "satellite", layer: "world" },
 	articles: ["Nvidia", "Federal Reserve", "Recession", "Inflation", "Bitcoin", "Artificial intelligence", "Tariff", "Strait of Hormuz", "Petroleum", "Gold"],
 	money: {},
 	moneyTab: "budget",
@@ -35,6 +35,7 @@ class MarketsView extends ItemView {
 	async onClose() { this.off?.(); }
 	draw() {
 		this.off?.();
+		this.off = undefined; // so show() doesn't run the same cleanup twice
 		const el = this.contentEl;
 		el.empty();
 		const s = this.host.settings;

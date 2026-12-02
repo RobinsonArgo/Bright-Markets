@@ -6,7 +6,7 @@ Market data in one Obsidian tab: a live world map, stock charts, positioning, pr
 
 | Tab | What it shows |
 | --- | --- |
-| **Map** | Stock exchanges (open or closed, today's move), ship traffic through 28 chokepoints, aircraft in view, earthquakes, and fires, storms and icebergs. Backgrounds: dots, dark, satellite, night lights. |
+| **Map** | **World**: a live scene with one agent for each source and the places it is reading; click one to open it. **Ships**: 28 chokepoints with 90 days of traffic and the change against the past year, plus live ships in the northern Baltic. **From orbit**: heat seen by satellite in the past 24 hours, by region. **Aircraft**: planes in view, turned to their heading. **Exchanges**, **Earthquakes**, and **Fires & storms**. Backgrounds: dots, dark, satellite, night lights. |
 | **Markets** | Candles, bars, line, area or baseline; one day to all of history; volume, moving averages, Bollinger bands, RSI, log scale; compare up to six symbols in percent. Your own list, plus indexes, ETFs, crypto, currencies, commodities and rates. A heat map of large US companies. |
 | **Positioning** | How large futures traders are positioned in 27 contracts, each week, for three years. |
 | **Predictions** | What traders think the odds are, by topic, with the day's change. |
@@ -30,8 +30,9 @@ Your calculator numbers and lists are saved in your vault, in this plugin's own 
 | Data | From |
 | --- | --- |
 | Prices and symbol search | Yahoo Finance's public feed (unofficial, may be delayed or stop working) |
-| Ships | IMF PortWatch |
+| Ships | IMF PortWatch; live ships from Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/marine-traffic/) (CC BY 4.0) |
 | Aircraft | The OpenSky Network (anonymous daily limit) |
+| Heat from orbit | NASA FIRMS (MODIS) |
 | Earthquakes; fires and storms | USGS; NASA EONET |
 | Futures positioning | CFTC Commitments of Traders |
 | Prediction markets | Polymarket |
@@ -39,6 +40,8 @@ Your calculator numbers and lists are saved in your vault, in this plugin's own 
 | Map images | Esri; NASA GIBS |
 
 ## Good to know
+
+Live ship positions cover the northern Baltic only: worldwide ones need a paid feed or a key, so elsewhere Ships shows chokepoint counts.
 
 Numbers come straight from these services and can be late or wrong. This is for learning. It isn't financial advice, and it can't place trades.
 

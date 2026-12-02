@@ -12,6 +12,14 @@ async function get<T>(url: string, minutes = 5): Promise<T> {
 	cache.set(url, { at: Date.now(), body });
 	return body;
 }
+async function getText(url: string, minutes: number): Promise<string> {
+	const hit = cache.get(url);
+	if (hit && Date.now() - hit.at < minutes * 60000) return hit.body as string;
+	const r = await requestUrl({ url, throw: false });
+	if (r.status !== 200) throw new Error(`${new URL(url).hostname} answered ${r.status}`);
+	cache.set(url, { at: Date.now(), body: r.text });
+	return r.text;
+}
 export const clearCache = () => cache.clear();
 const q = encodeURIComponent;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -63,7 +71,7 @@ export async function searchSymbols(text: string) {
 // --- Ships: IMF PortWatch daily counts through the world's chokepoints ---
 const PW = "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services";
 interface Esri<T> { features: { attributes: T }[] }
-export interface Choke { id: string; name: string; lat: number; lon: number; week: number; year: number; change: number }
+export interface Choke { id: string; name: string; lat: number; lon: number; day: number; week: number; year: number; change: number; days: number[] }
 export interface ChokeDay { date: string; n_total: number; n_tanker: number; n_container: number; n_dry_bulk: number; n_general_cargo: number; n_roro: number }
 export async function chokepoints(): Promise<{ list: Choke[]; date: string }> {
 	const base = `${PW}/Daily_Chokepoints_Data/FeatureServer/0/query?f=json&where=`;
@@ -71,12 +79,22 @@ export async function chokepoints(): Promise<{ list: Choke[]; date: string }> {
 	const last = await get<Esri<{ date: string }>>(`${base}1%3D1&outFields=date&orderByFields=date+DESC&resultRecordCount=1`, 60);
 	const date = last.features[0].attributes.date;
 	const avg = (days: number) => get<Esri<{ portid: string; n: number }>>(`${base}${q(`date > DATE '${iso(Date.parse(date) - days * DAY)}'`)}&groupByFieldsForStatistics=portid&outStatistics=${q(JSON.stringify([{ statisticType: "avg", onStatisticField: "n_total", outStatisticFieldName: "n" }]))}`, 60);
-	const [w, y] = await Promise.all([avg(7), avg(365)]);
+	const recent = async () => { // 90 days for every chokepoint, 1,000 rows at a time
+		const out: { portid: string; date: string; n_total: number }[] = [];
+		for (let off = 0; off < 5000; off += 1000) {
+			const d = await get<Esri<{ portid: string; date: string; n_total: number }>>(`${base}${q(`date > DATE '${iso(Date.parse(date) - 90 * DAY)}'`)}&outFields=portid,date,n_total&orderByFields=date,portid&resultOffset=${off}&resultRecordCount=1000`, 60);
+			out.push(...d.features.map((f) => f.attributes));
+			if (d.features.length < 1000) break;
+		}
+		return out;
+	};
+	const [w, y, rows] = await Promise.all([avg(7), avg(365), recent()]);
 	const by = (e: Esri<{ portid: string; n: number }>) => new Map(e.features.map((f) => [f.attributes.portid, f.attributes.n]));
 	const wm = by(w), ym = by(y);
 	const list = places.features.map(({ attributes: p }) => {
 		const week = wm.get(p.portid) ?? 0, year = ym.get(p.portid) ?? 0;
-		return { id: p.portid, name: p.portname, lat: p.lat, lon: p.lon, week, year, change: year ? (week / year - 1) * 100 : 0 };
+		const days = rows.filter((r) => r.portid === p.portid).map((r) => r.n_total);
+		return { id: p.portid, name: p.portname, lat: p.lat, lon: p.lon, day: days[days.length - 1] ?? 0, days, week, year, change: year ? (week / year - 1) * 100 : 0 };
 	}).sort((a, b) => a.change - b.change);
 	return { list, date };
 }
@@ -85,12 +103,38 @@ export async function chokeDays(id: string): Promise<ChokeDay[]> {
 	return d.features.map((f) => f.attributes);
 }
 
+// --- Live ships: Finland's open AIS feed, which covers the northern Baltic only (Fintraffic / digitraffic.fi, CC BY 4.0) ---
+export const SHIP_TYPES: [string, string][] = [["Cargo", "#33d1e0"], ["Tanker", "#f2a24b"], ["Passenger", "#8f9bff"], ["Fishing", "#ff6fae"], ["Tug & service", "#f2d04b"], ["Other", "#aab2c2"]];
+const shipType = (t: number) => (t >= 70 && t < 80 ? 0 : t >= 80 && t < 90 ? 1 : t >= 60 && t < 70 ? 2 : t === 30 ? 3 : t === 31 || t === 32 || (t >= 50 && t < 60) ? 4 : 5);
+export interface Vessel { id: number; name: string; type: number; dest: string; lat: number; lon: number; speed: number; course: number; time: number }
+export async function vessels(): Promise<Vessel[]> {
+	const base = "https://meri.digitraffic.fi/api/ais/v1";
+	const [loc, meta] = await Promise.all([
+		get<{ features: { mmsi: number; geometry: { coordinates: number[] }; properties: { sog: number; cog: number; timestampExternal: number } }[] }>(`${base}/locations`, 2),
+		get<{ mmsi: number; name?: string; shipType?: number; destination?: string }[]>(`${base}/vessels`, 60),
+	]);
+	const by = new Map(meta.map((m) => [m.mmsi, m]));
+	return loc.features.filter((f) => Date.now() - f.properties.timestampExternal < 12 * 3600000).map((f) => {
+		const m = by.get(f.mmsi);
+		return { id: f.mmsi, name: m?.name?.trim() || String(f.mmsi), type: shipType(m?.shipType ?? 0), dest: m?.destination?.trim() ?? "", lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], speed: f.properties.sog, course: f.properties.cog, time: f.properties.timestampExternal };
+	});
+}
+
+// --- Heat seen from orbit: NASA FIRMS, MODIS satellites, past 24 hours ---
+export interface Heat { lat: number; lon: number; mw: number; time: string }
+export async function heatSpots(): Promise<Heat[]> {
+	const rows = (await getText("https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_24h.csv", 30)).trim().split("\n");
+	const head = rows[0].trim().split(","), at = (k: string) => head.indexOf(k);
+	const [la, lo, fr, da, ti] = ["latitude", "longitude", "frp", "acq_date", "acq_time"].map(at);
+	return rows.slice(1).map((r) => { const c = r.split(","); return { lat: Number(c[la]), lon: Number(c[lo]), mw: Number(c[fr]), time: `${c[da]} ${c[ti]} UTC` }; }).filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lon));
+}
+
 // --- Other map layers ---
-export interface Plane { id: string; call: string; country: string; lat: number; lon: number; alt: number; speed: number; track: number }
+export interface Plane { id: string; call: string; country: string; lat: number; lon: number; alt: number; speed: number; track: number; climb: number }
 export async function planes(s: number, w: number, n: number, e: number): Promise<Plane[]> {
-	const d = await get<{ states: (string | number | boolean | null)[][] | null }>(`https://opensky-network.org/api/states/all?lamin=${s.toFixed(1)}&lomin=${w.toFixed(1)}&lamax=${n.toFixed(1)}&lomax=${e.toFixed(1)}`, 2);
+	const d = await get<{ states: (string | number | boolean | null)[][] | null }>(`https://opensky-network.org/api/states/all?lamin=${s.toFixed(1)}&lomin=${w.toFixed(1)}&lamax=${n.toFixed(1)}&lomax=${e.toFixed(1)}`, 10);
 	return (d.states ?? []).filter((x) => typeof x[5] === "number" && typeof x[6] === "number" && !x[8])
-		.map((x) => ({ id: String(x[0]), call: String(x[1] ?? "").trim(), country: String(x[2]), lon: x[5] as number, lat: x[6] as number, alt: Number(x[7] ?? 0), speed: Number(x[9] ?? 0), track: Number(x[10] ?? 0) }));
+		.map((x) => ({ id: String(x[0]), call: String(x[1] ?? "").trim(), country: String(x[2]), lon: x[5] as number, lat: x[6] as number, alt: Number(x[7] ?? 0), speed: Number(x[9] ?? 0), track: Number(x[10] ?? 0), climb: Number(x[11] ?? 0) }));
 }
 export interface Spot { name: string; lat: number; lon: number; value: number; note: string; time: number; url: string }
 export async function earthquakes(): Promise<Spot[]> {
