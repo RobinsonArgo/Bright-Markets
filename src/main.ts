@@ -1,0 +1,67 @@
+import { ItemView, Plugin, type WorkspaceLeaf } from "obsidian";
+import { clearCache } from "./data";
+import { mapScreen } from "./map";
+import { marketsScreen } from "./markets";
+import { moneyScreen } from "./money";
+import { attentionScreen, positioningScreen, predictionsScreen } from "./panels";
+import { chips, type Host, type Screen, type Settings } from "./ui";
+
+const VIEW = "bright-markets";
+const DEFAULTS: Settings = {
+	tab: "map",
+	watch: ["SPY", "VTI", "QQQ", "AAPL", "NVDA", "BTC-USD"],
+	market: { symbol: "SPY", range: "6M", kind: "candles", ind: ["volume"], compare: "", group: "My list", view: "chart" },
+	map: { base: "dots", layer: "exchanges" },
+	articles: ["Nvidia", "Federal Reserve", "Recession", "Inflation", "Bitcoin", "Artificial intelligence", "Tariff", "Strait of Hormuz", "Petroleum", "Gold"],
+	money: {},
+	moneyTab: "budget",
+};
+const TABS: Record<string, [string, Screen]> = {
+	map: ["Map", mapScreen], markets: ["Markets", marketsScreen], positioning: ["Positioning", positioningScreen],
+	predictions: ["Predictions", predictionsScreen], attention: ["Attention", attentionScreen], money: ["Money", moneyScreen],
+};
+
+class MarketsView extends ItemView {
+	private off: (() => void) | void = undefined;
+	constructor(leaf: WorkspaceLeaf, private host: BrightMarkets) { super(leaf); }
+	getViewType() { return VIEW; }
+	getDisplayText() { return "Bright Markets"; }
+	getIcon() { return "line-chart"; }
+	async onOpen() {
+		this.contentEl.addClass("bm-root");
+		this.draw();
+		this.registerEvent(this.app.workspace.on("bright-markets:redraw" as "layout-change", () => this.draw()));
+	}
+	async onClose() { this.off?.(); }
+	draw() {
+		this.off?.();
+		const el = this.contentEl;
+		el.empty();
+		const s = this.host.settings;
+		const top = el.createDiv("bm-top");
+		top.createSpan({ cls: "bm-brand", text: "BRIGHT MARKETS" });
+		const body = el.createDiv("bm-body");
+		const show = () => { this.off?.(); body.empty(); body.className = "bm-body"; this.off = (TABS[s.tab] ?? TABS.map)[1](body, this.host); };
+		chips(top, Object.entries(TABS).map(([k, t]) => [k, t[0]]), (id) => id === s.tab, (id) => { s.tab = id; void this.host.saveSettings(); show(); });
+		top.createEl("button", { cls: "bm-refresh", text: "Refresh" }).addEventListener("click", () => { clearCache(); show(); });
+		show();
+	}
+}
+
+export default class BrightMarkets extends Plugin implements Host {
+	settings: Settings = DEFAULTS;
+	async onload() {
+		const d = ((await this.loadData()) ?? {}) as Partial<Settings>;
+		this.settings = { ...structuredClone(DEFAULTS), ...d, market: { ...DEFAULTS.market, ...d.market }, map: { ...DEFAULTS.map, ...d.map } };
+		this.registerView(VIEW, (leaf) => new MarketsView(leaf, this));
+		this.addRibbonIcon("line-chart", "Open markets", () => void this.open());
+		this.addCommand({ id: "open", name: "Open markets", callback: () => void this.open() });
+	}
+	async open() {
+		const { workspace } = this.app;
+		const leaf = workspace.getLeavesOfType(VIEW)[0] ?? workspace.getLeaf("tab");
+		await leaf.setViewState({ type: VIEW, active: true });
+		await workspace.revealLeaf(leaf);
+	}
+	async saveSettings() { await this.saveData(this.settings); }
+}

@@ -1,0 +1,49 @@
+# Bright Markets
+
+Market data in one Obsidian tab: a live world map, stock charts, positioning, prediction markets, public attention and a personal finance calculator. No account and no API key. Desktop only.
+
+## Tabs
+
+| Tab | What it shows |
+| --- | --- |
+| **Map** | Stock exchanges (open or closed, today's move), ship traffic through 28 chokepoints, aircraft in view, earthquakes, and fires, storms and icebergs. Backgrounds: dots, dark, satellite, night lights. |
+| **Markets** | Candles, bars, line, area or baseline; one day to all of history; volume, moving averages, Bollinger bands, RSI, log scale; compare up to six symbols in percent. Your own list, plus indexes, ETFs, crypto, currencies, commodities and rates. A heat map of large US companies. |
+| **Positioning** | How large futures traders are positioned in 27 contracts, each week, for three years. |
+| **Predictions** | What traders think the odds are, by topic, with the day's change. |
+| **Attention** | Wikipedia readership of topics you choose, against their normal level. |
+| **Money** | Budget, growth, savings goal, loan, and "what if I had invested". |
+
+## Install
+
+With [BRAT](https://github.com/TfTHacker/obsidian42-brat): run **BRAT: Add a beta plugin**, paste `RobinsonArgo/Bright-Markets`, and turn the plugin on. It updates itself from there.
+
+By hand: put `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/RobinsonArgo/Bright-Markets/releases/latest) in `<your vault>/<config folder>/plugins/bright-markets/`, then turn it on.
+
+Open it from the chart icon in the ribbon, or the command **Open markets**.
+
+## Privacy
+
+Your calculator numbers and lists are saved in your vault, in this plugin's own `data.json` (not encrypted), and are never sent anywhere. The plugin asks the services below for public data only while its tab is open. They see your IP address, as any website does, and what you look up: the symbols, Wikipedia articles and map area.
+
+| Data | From |
+| --- | --- |
+| Prices and symbol search | Yahoo Finance's public feed (unofficial, may be delayed or stop working) |
+| Ships | IMF PortWatch |
+| Aircraft | The OpenSky Network (anonymous daily limit) |
+| Earthquakes; fires and storms | USGS; NASA EONET |
+| Futures positioning | CFTC Commitments of Traders |
+| Prediction markets | Polymarket |
+| Attention | Wikimedia page views |
+| Map images | Esri; NASA GIBS |
+
+## Good to know
+
+Numbers come straight from these services and can be late or wrong. This is for learning. It isn't financial advice, and it can't place trades.
+
+The layout is inspired by Andra Markets' videos; no code or data from them is used.
+
+## Build
+
+`npm install`, `npm test`, `npm run lint`, `npm run build`. To release, bump `manifest.json`, `package.json` and `versions.json` together, then push a tag with the same number.
+
+MIT. Uses [Leaflet](https://leafletjs.com) (BSD-2-Clause) and [TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache-2.0). Land outlines: Natural Earth (public domain).
