@@ -1,5 +1,6 @@
 // Every outside request the plugin makes is in this file. No keys, no accounts, nothing about the user is sent.
 import { requestUrl } from "obsidian";
+import { JETS } from "./jets";
 
 const cache = new Map<string, { at: number; body: unknown }>();
 
@@ -130,11 +131,16 @@ export async function heatSpots(): Promise<Heat[]> {
 }
 
 // --- Other map layers ---
-export interface Plane { id: string; call: string; country: string; lat: number; lon: number; alt: number; speed: number; track: number; climb: number }
+export interface Plane { id: string; call: string; country: string; lat: number; lon: number; alt: number; speed: number; track: number; climb: number; ground: boolean }
 export async function planes(s: number, w: number, n: number, e: number): Promise<Plane[]> {
-	const d = await get<{ states: (string | number | boolean | null)[][] | null }>(`https://opensky-network.org/api/states/all?lamin=${s.toFixed(1)}&lomin=${w.toFixed(1)}&lamax=${n.toFixed(1)}&lomax=${e.toFixed(1)}`, 10);
-	return (d.states ?? []).filter((x) => typeof x[5] === "number" && typeof x[6] === "number" && !x[8])
-		.map((x) => ({ id: String(x[0]), call: String(x[1] ?? "").trim(), country: String(x[2]), lon: x[5] as number, lat: x[6] as number, alt: Number(x[7] ?? 0), speed: Number(x[9] ?? 0), track: Number(x[10] ?? 0), climb: Number(x[11] ?? 0) }));
+	return (await states(`lamin=${s.toFixed(1)}&lomin=${w.toFixed(1)}&lamax=${n.toFixed(1)}&lomax=${e.toFixed(1)}`)).filter((a) => !a.ground);
+}
+/** Where the company jets are now; only the ones heard from in the air or on the ground come back. */
+export const companyJets = () => states(JETS.map((j) => `icao24=${j[0]}`).join("&"));
+async function states(query: string): Promise<Plane[]> {
+	const d = await get<{ states: (string | number | boolean | null)[][] | null }>(`https://opensky-network.org/api/states/all?${query}`, 10);
+	return (d.states ?? []).filter((x) => typeof x[5] === "number" && typeof x[6] === "number")
+		.map((x) => ({ id: String(x[0]), call: String(x[1] ?? "").trim(), country: String(x[2]), lon: x[5] as number, lat: x[6] as number, alt: Number(x[7] ?? 0), speed: Number(x[9] ?? 0), track: Number(x[10] ?? 0), climb: Number(x[11] ?? 0), ground: !!x[8] }));
 }
 export interface Spot { name: string; lat: number; lon: number; value: number; note: string; time: number; url: string }
 export async function earthquakes(): Promise<Spot[]> {

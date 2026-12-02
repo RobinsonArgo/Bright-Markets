@@ -33,6 +33,21 @@ class MarketsView extends ItemView {
 		this.registerEvent(this.app.workspace.on("bright-markets:redraw" as "layout-change", () => this.draw()));
 	}
 	async onClose() { this.off?.(); }
+	onResize() { this.fit(); }
+	/** Keep clear of bars that Obsidian or other plugins float over the bottom of the view. */
+	private fit() {
+		window.setTimeout(() => {
+			const el = this.contentEl, r = el.getBoundingClientRect();
+			if (r.height < 300) return; // the tab is hidden
+			let gap = 0;
+			for (const at of [0.25, 0.5, 0.75, 0.95]) for (let up = 5; up < 140; up += 10) {
+				const hit = el.ownerDocument.elementFromPoint(r.left + r.width * at, r.bottom - up);
+				if (!hit || hit.closest(".modal-container, .menu, .notice-container")) continue;
+				if (!el.contains(hit)) gap = Math.max(gap, up + 8);
+			}
+			el.style.setProperty("--bm-gap", `${gap}px`);
+		}, 600);
+	}
 	draw() {
 		this.off?.();
 		this.off = undefined; // so show() doesn't run the same cleanup twice
@@ -46,6 +61,7 @@ class MarketsView extends ItemView {
 		chips(top, Object.entries(TABS).map(([k, t]) => [k, t[0]]), (id) => id === s.tab, (id) => { s.tab = id; void this.host.saveSettings(); show(); });
 		top.createEl("button", { cls: "bm-refresh", text: "Refresh" }).addEventListener("click", () => { clearCache(); show(); });
 		show();
+		this.fit();
 	}
 }
 

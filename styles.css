@@ -652,7 +652,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .bm-root .bm-chips { display: flex; flex-wrap: wrap; gap: 2px; }
 .bm-root .bm-chips button.is-on { background: #1a2130; color: #fff; }
 .bm-root input, .bm-root select { background: #0c1017; border: 1px solid #1f2632; color: #e6e9ef; font-size: 12px; height: 26px; }
-.bm-root .bm-body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.bm-root .bm-body { margin-bottom: var(--bm-gap, 0px); flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .bm-root .bm-fillrest { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .bm-root .bm-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
 .bm-root .bm-split { flex-direction: row; }

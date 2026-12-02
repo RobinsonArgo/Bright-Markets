@@ -1,6 +1,7 @@
 import L from "leaflet";
-import { chokeDays, chokepoints, earthquakes, heatSpots, naturalEvents, planes, quotes, SHIP_TYPES, vessels, type Choke, type Heat, type Plane, type Spot, type Vessel } from "./data";
+import { chokeDays, chokepoints, companyJets, earthquakes, heatSpots, naturalEvents, planes, quotes, SHIP_TYPES, vessels, type Choke, type Heat, type Plane, type Spot, type Vessel } from "./data";
 import { EXCHANGES, isOpen } from "./exchanges";
+import { JETS } from "./jets";
 import { LAND } from "./land";
 import { chips, fail, lines, loading, num, pct, spark, tone, type Screen } from "./ui";
 import { worldScene } from "./world";
@@ -149,6 +150,14 @@ export const mapScreen: Screen = (el, host) => {
 		four(p, [["Altitude", `${Math.round(a.alt * 3.28084).toLocaleString()} ft`], ["Speed", `${Math.round(a.speed * 1.94384)} kt`], ["Heading", `${Math.round(a.track)}°`], ["Climb", `${Math.round(a.climb * 196.85).toLocaleString()} ft/min`]]);
 		p.createDiv({ cls: "bm-src", text: "Source: The OpenSky Network. Anonymous access has a daily limit." });
 	}
+	function openJet(a: Plane, [, tail, owner, type]: [string, string, string, string]) {
+		ensureMap().flyTo([a.lat, a.lon], 6, { duration: 1 });
+		pin(a.lat, a.lon, `${owner} ${tail}`);
+		const near = AIRPORTS.map(([, name, la, lo]) => ({ name, km: L.latLng(a.lat, a.lon).distanceTo([la, lo]) / 1000 })).sort((x, y) => x.km - y.km)[0];
+		const p = panel("Company jet", owner, `${tail} · ${type} · ${deg(a.lat, a.lon)}`);
+		four(p, [["Status", a.ground ? "On the ground" : BANDS[band(a)][0]], ["Altitude", `${Math.round(a.alt * 3.28084).toLocaleString()} ft`], ["Speed", `${Math.round(a.speed * 1.94384)} kt`], ["Nearest listed airport", `${near.name}, ${Math.round(near.km)} km`]]);
+		p.createDiv({ cls: "bm-src", text: "A flight isn't evidence of a deal. Owner: adsbdb.com, which can be out of date. Position: The OpenSky Network." });
+	}
 	function openSpot(x: Spot, kind: string, src: string) {
 		ensureMap().flyTo([x.lat, x.lon], 6, { duration: 1 });
 		pin(x.lat, x.lon, x.name);
@@ -211,11 +220,18 @@ export const mapScreen: Screen = (el, host) => {
 		planes: async (m, ok) => {
 			if (m.getZoom() < 4) m.setView([39, -84], 5, { animate: false });
 			const b = m.getBounds();
-			const list = await planes(Math.max(-90, b.getSouth()), Math.max(-180, b.getWest()), Math.min(90, b.getNorth()), Math.min(180, b.getEast()));
+			const [list, jets] = await Promise.all([planes(Math.max(-90, b.getSouth()), Math.max(-180, b.getWest()), Math.min(90, b.getNorth()), Math.min(180, b.getEast())), companyJets().catch(() => null)]);
 			if (!ok()) return;
 			setStatus([["Positions", utc()], ["In view", list.length.toLocaleString()], ["Countries", String(new Set(list.map((a) => a.country)).size)]]);
 			types(left, BANDS.map(([n, c], i) => [n, c, list.filter((a) => band(a) === i).length]));
 			left.createEl("button", { text: "Refresh for this view" }).addEventListener("click", () => void load());
+			cols(["Company jets", "Tail", "Now", ""], null);
+			if (!jets) left.createDiv({ cls: "bm-dim", text: "Couldn't check the company jets." });
+			const found = (jets ?? []).flatMap((a) => { const j = JETS.find((x) => x[0] === a.id); return j ? [{ a, j }] : []; });
+			if (jets && !found.length) left.createDiv({ cls: "bm-dim", text: `None of the ${JETS.length} is being heard right now.` });
+			for (const { a, j } of found) {
+				cols([j[2], j[1], a.ground ? "ground" : "flying"], null, () => openJet(a, j), "bm-hot");
+			}
 			const close = AIRPORTS.filter(([, , la, lo]) => b.contains([la, lo])).map(([code, name, la, lo]) => ({ code, name, la, lo, n: list.filter((a) => a.alt < 3048 && L.latLng(a.lat, a.lon).distanceTo([la, lo]) < 50000) })).sort((x, y) => y.n.length - x.n.length);
 			cols(["Airfield", "", "Planes", ""], null);
 			for (const x of close) cols([x.name, x.code, String(x.n.length)], null, () => { m.flyTo([x.la, x.lo], 9, { duration: 1 }); pin(x.la, x.lo, `${x.name} ${x.n.length}`); });
@@ -224,6 +240,10 @@ export const mapScreen: Screen = (el, host) => {
 			list.forEach((a) => per.set(a.country, (per.get(a.country) ?? 0) + 1));
 			for (const [c, n] of [...per].sort((x, y) => y[1] - x[1]).slice(0, 8)) { const r = left.createDiv("bm-row bm-static"); r.createSpan({ cls: "bm-grow", text: c }); r.createSpan({ text: n.toLocaleString() }); }
 			for (const a of list) glyph("plane", a.lat, a.lon, a.track, BANDS[band(a)][1], 3.6, `${a.call || a.id} · ${Math.round(a.alt * 3.28084).toLocaleString()} ft`, () => openPlane(a));
+			for (const { a, j } of found) { // company jets: gold, ringed and named
+				L.circleMarker([a.lat, a.lon], { radius: 11, color: "#f2d04b", weight: 1.5, fillColor: "#f2d04b", fillOpacity: 0.15 }).bindTooltip(`${j[2]} ${j[1]}`, { permanent: true, direction: "right", offset: [10, 0] }).on("click", () => openJet(a, j)).addTo(marks);
+				glyph("plane", a.lat, a.lon, a.track, "#f2d04b", 6, `${j[2]} ${j[1]}`, () => openJet(a, j));
+			}
 			left.createDiv({ cls: "bm-src", text: "Airfields count planes within 50 km and below 10,000 ft. Move or zoom, then refresh. Source: The OpenSky Network (anonymous daily limit)." });
 		},
 		exchanges: async (m, ok) => {

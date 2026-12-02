@@ -1,7 +1,7 @@
 {
 	"id": "bright-markets",
 	"name": "Bright Markets",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"minAppVersion": "1.7.2",
 	"description": "Market data in one place: a live world map, stock charts, a market heat map, futures positioning, prediction markets, public attention and a personal finance calculator.",
 	"author": "RobinsonArgo",

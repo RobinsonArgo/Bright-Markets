@@ -6,7 +6,7 @@ Market data in one Obsidian tab: a live world map, stock charts, positioning, pr
 
 | Tab | What it shows |
 | --- | --- |
-| **Map** | **World**: a live scene with one agent for each source and the places it is reading; click one to open it. **Ships**: 28 chokepoints with 90 days of traffic and the change against the past year, plus live ships in the northern Baltic. **From orbit**: heat seen by satellite in the past 24 hours, by region. **Aircraft**: planes in view, turned to their heading. **Exchanges**, **Earthquakes**, and **Fires & storms**. Backgrounds: dots, dark, satellite, night lights. |
+| **Map** | **World**: a live scene with one agent for each source and the places it is reading; click one to open it. **Ships**: 28 chokepoints with 90 days of traffic and the change against the past year, plus live ships in the northern Baltic. **From orbit**: heat seen by satellite in the past 24 hours, by region. **Aircraft**: planes in view, turned to their heading, with 15 company-owned jets highlighted when they can be heard (a flight isn't evidence of a deal). **Exchanges**, **Earthquakes**, and **Fires & storms**. Backgrounds: dots, dark, satellite, night lights. |
 | **Markets** | Candles, bars, line, area or baseline; one day to all of history; volume, moving averages, Bollinger bands, RSI, log scale; compare up to six symbols in percent. Your own list, plus indexes, ETFs, crypto, currencies, commodities and rates. A heat map of large US companies. |
 | **Positioning** | How large futures traders are positioned in 27 contracts, each week, for three years. |
 | **Predictions** | What traders think the odds are, by topic, with the day's change. |
@@ -31,7 +31,7 @@ Your calculator numbers and lists are saved in your vault, in this plugin's own 
 | --- | --- |
 | Prices and symbol search | Yahoo Finance's public feed (unofficial, may be delayed or stop working) |
 | Ships | IMF PortWatch; live ships from Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/marine-traffic/) (CC BY 4.0) |
-| Aircraft | The OpenSky Network (anonymous daily limit) |
+| Aircraft | The OpenSky Network (anonymous daily limit); jet owners checked once on adsbdb.com and built in |
 | Heat from orbit | NASA FIRMS (MODIS) |
 | Earthquakes; fires and storms | USGS; NASA EONET |
 | Futures positioning | CFTC Commitments of Traders |
