@@ -15,6 +15,8 @@ Market data in one Obsidian tab: a live world map, stock charts, positioning, pr
 
 ## Install
 
+**Mac and Windows installers:** download this repo (**Code → Download ZIP**), unzip it, and double-click **Install Bright Markets.command** (Mac) or **Install Bright Markets.cmd** (Windows). Quit Obsidian first. It asks which vault, downloads the latest release, turns the plugin on and, if you use BRAT, adds it there so it updates itself. If macOS says it can't verify the file: System Settings → Privacy & Security → **Open Anyway**. If Windows says it protected your PC: **More info → Run anyway**.
+
 With [BRAT](https://github.com/TfTHacker/obsidian42-brat): run **BRAT: Add a beta plugin**, paste `RobinsonArgo/Bright-Markets`, and turn the plugin on. It updates itself from there.
 
 By hand: put `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/RobinsonArgo/Bright-Markets/releases/latest) in `<your vault>/<config folder>/plugins/bright-markets/`, then turn it on.

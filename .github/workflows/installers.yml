@@ -1,0 +1,55 @@
+name: Installers
+
+# Runs both installers on real Mac and Windows machines against a throwaway vault.
+on:
+  push:
+    branches: [main]
+    paths: ["install.sh", "install.ps1", ".github/workflows/installers.yml"]
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install into a new vault and one with plugins and BRAT
+        run: |
+          set -e
+          V="$RUNNER_TEMP/vault"; C="$V/.obsidian"
+          mkdir -p "$C/plugins/obsidian42-brat"
+          printf '[\n  "calendar"\n]\n' > "$C/community-plugins.json"
+          printf '{\n  "pluginList": [\n    "7evyr/obsidian-nebula"\n  ]\n}\n' > "$C/plugins/obsidian42-brat/data.json"
+          BM_VAULT="$V" BM_YES=1 zsh install.sh
+          BM_VAULT="$V" BM_YES=1 zsh install.sh
+          test -s "$C/plugins/bright-markets/main.js"
+          python3 -c "import json,sys; l=json.load(open(sys.argv[1])); assert l.count('bright-markets')==1 and 'calendar' in l, l" "$C/community-plugins.json"
+          python3 -c "import json,sys; l=json.load(open(sys.argv[1]))['pluginList']; assert l.count('RobinsonArgo/Bright-Markets')==1, l" "$C/plugins/obsidian42-brat/data.json"
+          E="$RUNNER_TEMP/empty"; mkdir -p "$E"
+          BM_VAULT="$E" BM_YES=1 zsh install.sh
+          python3 -c "import json,sys; assert json.load(open(sys.argv[1]))==['bright-markets']" "$E/.obsidian/community-plugins.json"
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install into a new vault and one with plugins and BRAT
+        shell: powershell
+        run: |
+          $V = Join-Path $env:RUNNER_TEMP "vault"; $C = Join-Path $V ".obsidian"
+          New-Item -ItemType Directory -Force (Join-Path $C "plugins\obsidian42-brat") | Out-Null
+          Set-Content (Join-Path $C "community-plugins.json") '["calendar"]'
+          Set-Content (Join-Path $C "plugins\obsidian42-brat\data.json") '{"pluginList": ["7evyr/obsidian-nebula"]}'
+          $env:BM_VAULT = $V; $env:BM_YES = "1"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          & powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          if (-not (Test-Path (Join-Path $C "plugins\bright-markets\main.js"))) { throw "main.js missing" }
+          function Read-List($f) { $out = @(); foreach ($x in (Get-Content $f -Raw | ConvertFrom-Json)) { $out += [string]$x }; return ,$out }
+          $on = Read-List (Join-Path $C "community-plugins.json")
+          if (@($on | Where-Object { $_ -eq "bright-markets" }).Count -ne 1 -or $on -notcontains "calendar") { throw "plugin list wrong: $on" }
+          $b = Get-Content (Join-Path $C "plugins\obsidian42-brat\data.json") -Raw | ConvertFrom-Json
+          $bl = @(); foreach ($x in $b.pluginList) { $bl += [string]$x }
+          if (@($bl | Where-Object { $_ -eq "RobinsonArgo/Bright-Markets" }).Count -ne 1 -or $bl -notcontains "7evyr/obsidian-nebula") { throw "BRAT list wrong: $bl" }
+          $E = Join-Path $env:RUNNER_TEMP "empty"; New-Item -ItemType Directory -Force $E | Out-Null
+          $env:BM_VAULT = $E
+          & powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          $on2 = Read-List (Join-Path $E ".obsidian\community-plugins.json")
+          if ($on2.Count -ne 1 -or $on2[0] -ne "bright-markets") { throw "empty vault list wrong: $on2" }
