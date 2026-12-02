@@ -231,3 +231,9 @@ TradingView Lightweight Charts(TM), Copyright (c) TradingView, Inc. https://www.
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+plane-alert-db (src/jets.ts: which aircraft to check)
+Copyright (C) 2022-2024 SDR-Enthusiasts, Ramon F. Kolb (kx1t), and contributors
+https://github.com/sdr-enthusiasts/plane-alert-db
+Made available under the Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+The list in src/jets.ts is available under the same license.

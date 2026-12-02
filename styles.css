@@ -719,7 +719,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .bm-root .bm-cols > :nth-child(2), .bm-root .bm-cols > :nth-child(3) { text-align: right; }
 .bm-root .bm-cols > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bm-root .bm-cols:hover { background: #10151f; } .bm-root .bm-cols.is-on { border-left-color: #33d1e0; background: #10151f; }
-.bm-root .bm-cols.bm-colhead { cursor: default; color: #7c8496; font-size: 10.5px; }
+.bm-root .bm-cols.bm-colhead > span:first-child { overflow: visible; } .bm-root .bm-cols.bm-colhead { cursor: default; color: #7c8496; font-size: 10.5px; }
 .bm-root .bm-types { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; } .bm-root .bm-types span { border: 1px solid #1f2632; border-radius: 2px; padding: 2px 6px; font-size: 10.5px; }
 .bm-root .bm-types i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; }
 .bm-root .leaflet-control-attribution { background: rgba(6,8,12,.7); color: #6b7384; font-size: 9px; } .bm-root .leaflet-control-attribution a { color: #8b93a5; }

@@ -225,9 +225,9 @@ export const mapScreen: Screen = (el, host) => {
 			setStatus([["Positions", utc()], ["In view", list.length.toLocaleString()], ["Countries", String(new Set(list.map((a) => a.country)).size)]]);
 			types(left, BANDS.map(([n, c], i) => [n, c, list.filter((a) => band(a) === i).length]));
 			left.createEl("button", { text: "Refresh for this view" }).addEventListener("click", () => void load());
-			cols(["Company jets", "Tail", "Now", ""], null);
+			cols([`Company jets heard (${jets?.length ?? 0} of ${JETS.length})`, "", "", ""], null);
 			if (!jets) left.createDiv({ cls: "bm-dim", text: "Couldn't check the company jets." });
-			const found = (jets ?? []).flatMap((a) => { const j = JETS.find((x) => x[0] === a.id); return j ? [{ a, j }] : []; });
+			const found = (jets ?? []).flatMap((a) => { const j = JETS.find((x) => x[0] === a.id); return j ? [{ a, j }] : []; }).sort((x, y) => Number(x.a.ground) - Number(y.a.ground) || x.j[2].localeCompare(y.j[2]));
 			if (jets && !found.length) left.createDiv({ cls: "bm-dim", text: `None of the ${JETS.length} is being heard right now.` });
 			for (const { a, j } of found) {
 				cols([j[2], j[1], a.ground ? "ground" : "flying"], null, () => openJet(a, j), "bm-hot");
