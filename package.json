@@ -1,6 +1,6 @@
 {
 	"name": "bright-markets",
-	"version": "0.3.2",
+	"version": "0.3.3",
 	"description": "World map, stock charts, futures positioning, prediction markets, attention and a personal finance calculator in Obsidian.",
 	"main": "main.js",
 	"scripts": {

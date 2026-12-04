@@ -7,7 +7,7 @@ Market data in one Obsidian tab: a live world map, stock charts, positioning, pr
 | Tab | What it shows |
 | --- | --- |
 | **Map** | **World**: a live scene with one agent for each source and the places it is reading; click one to open it. **Ships**: 28 chokepoints with 90 days of traffic and the change against the past year, plus live ships in the northern Baltic. **From orbit**: heat seen by satellite in the past 24 hours, by region. **Aircraft**: planes in view, turned to their heading, with 357 jets of 175 companies highlighted when they can be heard (a flight isn't evidence of a deal). **Exchanges**, **Earthquakes**, and **Fires & storms**. Backgrounds: dots, dark, satellite, night lights. |
-| **Markets** | Candles, bars, line, area or baseline; one day to all of history; volume, moving averages, Bollinger bands, RSI, log scale; compare up to six symbols in percent. Your own list, plus indexes, ETFs, crypto, currencies, commodities and rates. A heat map of large US companies. |
+| **Markets** | Candles, bars, line, area or baseline; one day to all of history; volume, moving averages, Bollinger bands, RSI, log scale; compare up to six symbols in percent. The chart moves live as trades happen, including pre-market and after-hours trading on 1D and 5D. Your own list, plus indexes, ETFs, crypto, currencies, commodities and rates. A heat map of large US companies. |
 | **Companies** | The S&P 500 as a 3D brain, one cluster per sector. The biggest companies' newest SEC filings stream in on the left. Search a ticker or name to fly to it: revenue, recent filings with links, and companies in the same industry (← → to hop). |
 | **Positioning** | How large futures traders are positioned in 27 contracts, each week, for three years. |
 | **Predictions** | What traders think the odds are, by topic, with the day's change. |
@@ -42,7 +42,7 @@ Your calculator numbers and lists are saved in your vault, in this plugin's own 
 
 | Data | From |
 | --- | --- |
-| Prices and symbol search | Yahoo Finance's public feed (unofficial, may be delayed or stop working) |
+| Prices and symbol search | Yahoo Finance's public feed and live price stream (unofficial, may be delayed or stop working) |
 | Ships | IMF PortWatch; live ships from Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/marine-traffic/) (CC BY 4.0) |
 | Aircraft | The OpenSky Network (anonymous daily limit); jet list built in: candidates from [plane-alert-db](https://github.com/sdr-enthusiasts/plane-alert-db) (ODbL 1.0), owners checked on adsbdb.com |
 | Heat from orbit | NASA FIRMS (MODIS) |

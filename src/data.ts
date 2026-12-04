@@ -27,7 +27,7 @@ const DAY = 86400000;
 
 // --- Prices: Yahoo Finance's public chart feed (unofficial, may be delayed) ---
 export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
-export interface Series { symbol: string; name: string; currency: string; price: number; prev: number; high52?: number; low52?: number; bars: Bar[]; offset: number; intraday: boolean }
+export interface Series { symbol: string; name: string; currency: string; price: number; prev: number; high52?: number; low52?: number; bars: Bar[]; offset: number; intraday: boolean; ext?: { label: string; price: number } }
 export const RANGES: Record<string, [string, string]> = {
 	"1D": ["1d", "2m"], "5D": ["5d", "15m"], "1M": ["1mo", "1d"], "6M": ["6mo", "1d"], YTD: ["ytd", "1d"],
 	"1Y": ["1y", "1d"], "5Y": ["5y", "1wk"], Max: ["max", "1mo"],
@@ -35,10 +35,11 @@ export const RANGES: Record<string, [string, string]> = {
 interface YChart { chart: { result: { meta: Record<string, never>; timestamp?: number[]; indicators: { quote: Record<string, (number | null)[]>[] } }[] | null } }
 export async function series(symbol: string, range: string, interval?: string): Promise<Series> {
 	const [r, i] = RANGES[range] ?? [range, interval ?? "1d"];
-	const d = await get<YChart>(`https://query1.finance.yahoo.com/v8/finance/chart/${q(symbol)}?range=${r}&interval=${i}`, 1 / 6); // 10 seconds: charts follow the market
+	const intraday = r === "1d" || r === "5d";
+	const d = await get<YChart>(`https://query1.finance.yahoo.com/v8/finance/chart/${q(symbol)}?range=${r}&interval=${i}${intraday ? "&includePrePost=true" : ""}`, 1 / 6); // 10 seconds: charts follow the market
 	const res = d.chart.result?.[0];
 	if (!res) throw new Error(`No data for ${symbol}`);
-	const m = res.meta as unknown as { symbol: string; longName?: string; shortName?: string; currency: string; regularMarketPrice: number; chartPreviousClose: number; fiftyTwoWeekHigh?: number; fiftyTwoWeekLow?: number; gmtoffset: number };
+	const m = res.meta as unknown as { symbol: string; longName?: string; shortName?: string; currency: string; regularMarketPrice: number; regularMarketTime: number; chartPreviousClose: number; fiftyTwoWeekHigh?: number; fiftyTwoWeekLow?: number; gmtoffset: number; hasPrePostMarketData?: boolean; currentTradingPeriod?: { regular: { start: number } } };
 	const o = res.indicators.quote[0];
 	const bars: Bar[] = [];
 	(res.timestamp ?? []).forEach((t, k) => {
@@ -47,7 +48,10 @@ export async function series(symbol: string, range: string, interval?: string): 
 		const bar = { time: t, open: o.open[k] ?? close, high: o.high[k] ?? close, low: o.low[k] ?? close, close, volume: o.volume?.[k] ?? 0 };
 		if (bars.length && bars[bars.length - 1].time >= t) bars[bars.length - 1] = bar; else bars.push(bar);
 	});
-	return { symbol: m.symbol, name: m.longName ?? m.shortName ?? symbol, currency: m.currency, price: m.regularMarketPrice, prev: m.chartPreviousClose, high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow, bars, offset: m.gmtoffset, intraday: r === "1d" || r === "5d" };
+	// A trade after the regular session's last one is pre-market or after-hours trading.
+	const last = bars[bars.length - 1], late = intraday && m.hasPrePostMarketData && last && last.time > m.regularMarketTime + 60;
+	const ext = late ? { label: last.time < (m.currentTradingPeriod?.regular.start ?? 0) ? "Pre-market" : "After hours", price: last.close } : undefined;
+	return { symbol: m.symbol, name: m.longName ?? m.shortName ?? symbol, currency: m.currency, price: m.regularMarketPrice, prev: m.chartPreviousClose, high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow, bars, offset: m.gmtoffset, intraday, ext };
 }
 export interface Quote { symbol: string; price: number; change: number; spark: number[] }
 export async function quotes(symbols: string[]): Promise<Map<string, Quote>> {

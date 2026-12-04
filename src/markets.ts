@@ -1,6 +1,7 @@
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, PriceScaleMode, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import { bollinger, ema, rsi, sma } from "./calc";
 import { quotes, RANGES, searchSymbols, series, type Quote, type Series } from "./data";
+import { addTick, stream, type Tick } from "./stream";
 import { big, chips, fail, live, loading, num, pct, shade, spark, tone, type Host, type Screen } from "./ui";
 
 const GROUPS: Record<string, [string, string][]> = {
@@ -103,7 +104,20 @@ const charts: Screen = (el, host) => {
 	const note = main.createDiv("bm-src");
 
 	/** quiet: an update in place. New prices go into the chart that's there; it's rebuilt only when what's charted changed. */
-	let fast: ((x: Series) => void) | null = null, fastKey = "";
+	let fast: ((x: Series) => void) | null = null, fastKey = "", shown: Series | null = null;
+	// Live prices for the charted symbol, pushed as trades happen; drawn at most once a frame.
+	let unstream = () => {}, streaming = "", queued: Tick | null = null;
+	const STEP: Record<string, number> = { "2m": 120, "15m": 900 };
+	const onTick = (k: Tick) => {
+		if (!queued) window.requestAnimationFrame(() => {
+			const t = queued; queued = null;
+			if (!t || !fast || !shown || t.symbol !== shown.symbol) return;
+			const x = addTick(shown, t, STEP[RANGES[s.range]?.[1] ?? ""] ?? 86400);
+			fast(t.session === "regular" ? { ...x, price: t.price, ext: undefined } : { ...x, ext: { label: t.session === "pre" ? "Pre-market" : "After hours", price: t.price } });
+		});
+		queued = k;
+	};
+	const follow = (symbol: string) => { if (symbol === streaming) return; unstream(); streaming = symbol; unstream = stream([symbol], onTick); };
 	async function draw(quiet = false) {
 		const me = ++run, key = JSON.stringify([s.symbol, s.range, s.kind, s.ind, s.compare]);
 		if (quiet && fast && key === fastKey) {
@@ -133,6 +147,9 @@ const charts: Screen = (el, host) => {
 			head.createSpan({ cls: "bm-h", text: d.name }); head.createSpan({ cls: "bm-dim", text: d.symbol });
 			const priceEl = head.createSpan({ cls: "bm-price", text: `${num(d.price)} ${d.currency ?? ""}` });
 			const chEl = head.createSpan({ cls: tone(ch), text: `${pct(ch)} ${s.range}` });
+			const extEl = head.createSpan({ cls: "bm-dim" });
+			const showExt = (x: Series) => extEl.setText(x.ext ? `${x.ext.label} ${num(x.ext.price)} ${pct((x.ext.price / x.price - 1) * 100)}` : "");
+			showExt(d);
 			if (d.high52 && d.low52) head.createSpan({ cls: "bm-dim", text: `52 weeks ${num(d.low52)} – ${num(d.high52)}` });
 			const read = head.createSpan({ cls: "bm-dim" });
 
@@ -184,29 +201,31 @@ const charts: Screen = (el, host) => {
 			}
 			fills.forEach((f) => f(d));
 			if (view) c.timeScale().setVisibleLogicalRange(view); else c.timeScale().fitContent();
-			let cur = d;
+			shown = d;
 			c.subscribeCrosshairMove((p) => {
-				const i = p.time === undefined ? -1 : cur.bars.findIndex((b) => T(b.time) === p.time);
-				const b = cur.bars[i];
+				const i = p.time === undefined || !shown ? -1 : shown.bars.findIndex((b) => T(b.time) === p.time);
+				const b = shown?.bars[i];
 				read.setText(b ? `O ${num(b.open)}  H ${num(b.high)}  L ${num(b.low)}  C ${num(b.close)}  Vol ${big(b.volume)}` : "");
 			});
 			if (!live.length) {
 				fastKey = key;
 				fast = (x) => {
-					cur = x;
+					shown = x;
 					fills.forEach((f) => f(x));
 					const k = change(x);
 					priceEl.setText(`${num(x.price)} ${x.currency ?? ""}`);
 					chEl.setText(`${pct(k)} ${s.range}`); chEl.className = tone(k);
+					showExt(x);
 				};
+				follow(d.symbol);
 			}
 			const missing = others.filter((_, i) => !rest[i]);
-			note.setText(`Prices: Yahoo Finance, may be delayed. Moving averages and RSI count this chart's own bars (days, weeks or minutes).${live.length ? " Comparing shows percent change; moving averages, bands and RSI are hidden." : ""}${missing.length ? ` Not found: ${missing.join(", ")}.` : ""}`);
+			note.setText(`Prices: Yahoo Finance, live while trading; some markets are delayed. 1D and 5D include pre-market and after-hours trading. Moving averages and RSI count this chart's own bars (days, weeks or minutes).${live.length ? " Comparing shows percent change; moving averages, bands and RSI are hidden." : ""}${missing.length ? ` Not found: ${missing.join(", ")}.` : ""}`);
 		} catch (e) { if (!gone && me === run && !quiet) fail(box, e); }
 	}
 	void list(); void draw();
 	const stop = live(el, () => { void list(true); void draw(true); }, 10);
-	return () => { gone = true; stop(); window.clearTimeout(timer); chart?.remove(); el.removeClass("bm-split"); };
+	return () => { gone = true; stop(); unstream(); window.clearTimeout(timer); chart?.remove(); el.removeClass("bm-split"); };
 };
 
 const heat: Screen = (el, host: Host) => {
