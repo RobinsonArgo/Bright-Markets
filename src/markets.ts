@@ -1,6 +1,6 @@
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, PriceScaleMode, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import { bollinger, ema, rsi, sma } from "./calc";
-import { quotes, RANGES, searchSymbols, series, type Quote } from "./data";
+import { quotes, RANGES, searchSymbols, series, type Quote, type Series } from "./data";
 import { big, chips, fail, live, loading, num, pct, shade, spark, tone, type Host, type Screen } from "./ui";
 
 const GROUPS: Record<string, [string, string][]> = {
@@ -102,9 +102,15 @@ const charts: Screen = (el, host) => {
 	const box = main.createDiv("bm-chart");
 	const note = main.createDiv("bm-src");
 
-	/** quiet: an update in place. The old chart and its zoom stay until the new prices are in. */
+	/** quiet: an update in place. New prices go into the chart that's there; it's rebuilt only when what's charted changed. */
+	let fast: ((x: Series) => void) | null = null, fastKey = "";
 	async function draw(quiet = false) {
-		const me = ++run;
+		const me = ++run, key = JSON.stringify([s.symbol, s.range, s.kind, s.ind, s.compare]);
+		if (quiet && fast && key === fastKey) {
+			try { const x = await series(s.symbol, s.range); if (!gone && me === run && x.bars.length) fast?.(x); } catch { /* keep what's shown */ }
+			return;
+		}
+		fast = null;
 		const view = quiet ? chart?.timeScale().getVisibleLogicalRange() : null;
 		if (!quiet) { chart?.remove(); chart = null; loading(box); head.empty(); note.empty(); }
 		try {
@@ -114,7 +120,8 @@ const charts: Screen = (el, host) => {
 			chart?.remove(); chart = null; head.empty(); note.empty();
 			box.empty();
 			if (!d.bars.length) { box.createDiv({ cls: "bm-msg", text: "No prices for this range yet." }); return; }
-			const first = s.range === "1D" ? d.prev : d.bars[0].close, ch = (d.price / first - 1) * 100;
+			const change = (x: Series) => (x.price / (s.range === "1D" ? x.prev : x.bars[0].close) - 1) * 100;
+			const first = s.range === "1D" ? d.prev : d.bars[0].close, ch = change(d);
 			const star = head.createEl("button", { cls: "bm-star", text: host.settings.watch.includes(s.symbol) ? "★" : "☆", attr: { "aria-label": "Add to or remove from my list" } });
 			star.addEventListener("click", () => {
 				const w = host.settings.watch;
@@ -124,8 +131,8 @@ const charts: Screen = (el, host) => {
 				if (s.group === "My list") void list();
 			});
 			head.createSpan({ cls: "bm-h", text: d.name }); head.createSpan({ cls: "bm-dim", text: d.symbol });
-			head.createSpan({ cls: "bm-price", text: `${num(d.price)} ${d.currency ?? ""}` });
-			head.createSpan({ cls: tone(ch), text: `${pct(ch)} ${s.range}` });
+			const priceEl = head.createSpan({ cls: "bm-price", text: `${num(d.price)} ${d.currency ?? ""}` });
+			const chEl = head.createSpan({ cls: tone(ch), text: `${pct(ch)} ${s.range}` });
 			if (d.high52 && d.low52) head.createSpan({ cls: "bm-dim", text: `52 weeks ${num(d.low52)} – ${num(d.high52)}` });
 			const read = head.createSpan({ cls: "bm-dim" });
 
@@ -138,51 +145,67 @@ const charts: Screen = (el, host) => {
 			chart = c;
 			const T = (t: number) => (t + (d.intraday ? d.offset : 0)) as UTCTimestamp; // show the exchange's own clock
 			const live = rest.flatMap((x) => (x && x.bars.length ? [x] : []));
-			const bars = d.bars.map((b) => ({ time: T(b.time), open: b.open, high: b.high, low: b.low, close: b.close }));
-			const pts = d.bars.map((b) => ({ time: T(b.time), value: b.close }));
+			// Each series keeps how to fill itself, so newer prices can be poured into the same chart.
+			const fills: ((x: Series) => void)[] = [];
+			const feed = (sr: { setData(v: never[]): void }, data: (x: Series) => object[]) => fills.push((x) => sr.setData(data(x) as never[]));
+			const bars = (x: Series) => x.bars.map((b) => ({ time: T(b.time), open: b.open, high: b.high, low: b.low, close: b.close }));
+			const pts = (x: Series) => x.bars.map((b) => ({ time: T(b.time), value: b.close }));
+			const closes = (x: Series) => x.bars.map((b) => b.close);
 			const mode = live.length ? PriceScaleMode.Percentage : s.ind.includes("log") ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal;
 			c.priceScale("right").applyOptions({ mode });
 			const up = "#2fd08a", down = "#f0525f";
 			const kind = live.length ? "line" : s.kind;
-			if (kind === "candles") c.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false }).setData(bars);
-			else if (kind === "bars") c.addSeries(BarSeries, { upColor: up, downColor: down }).setData(bars);
-			else if (kind === "area") c.addSeries(AreaSeries, { lineColor: "#33d1e0", topColor: "rgba(51,209,224,.35)", bottomColor: "rgba(51,209,224,0)", lineWidth: 2 }).setData(pts);
-			else if (kind === "baseline") c.addSeries(BaselineSeries, { baseValue: { type: "price", price: first }, topLineColor: up, bottomLineColor: down }).setData(pts);
-			else c.addSeries(LineSeries, { color: "#33d1e0", lineWidth: 2, title: live.length ? d.symbol : "" }).setData(pts);
+			if (kind === "candles") feed(c.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false }), bars);
+			else if (kind === "bars") feed(c.addSeries(BarSeries, { upColor: up, downColor: down }), bars);
+			else if (kind === "area") feed(c.addSeries(AreaSeries, { lineColor: "#33d1e0", topColor: "rgba(51,209,224,.35)", bottomColor: "rgba(51,209,224,0)", lineWidth: 2 }), pts);
+			else if (kind === "baseline") feed(c.addSeries(BaselineSeries, { baseValue: { type: "price", price: first }, topLineColor: up, bottomLineColor: down }), pts);
+			else feed(c.addSeries(LineSeries, { color: "#33d1e0", lineWidth: 2, title: live.length ? d.symbol : "" }), pts);
 			const colors = ["#c58bff", "#f2a24b", "#ff6fae", "#f2d04b", "#7fa8ff"];
 			live.forEach((x, i) => c.addSeries(LineSeries, { color: colors[i], lineWidth: 2, title: x.symbol }).setData(x.bars.map((b) => ({ time: T(b.time), value: b.close }))));
-			const closes = d.bars.map((b) => b.close);
-			const overlay = (v: (number | null)[], color: string) => c.addSeries(LineSeries, { color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }).setData(v.flatMap((x, i) => (x === null ? [] : [{ time: T(d.bars[i].time), value: x }])));
+			const line = (v: (x: Series) => (number | null)[]) => (x: Series) => v(x).flatMap((y, i) => (y === null ? [] : [{ time: T(x.bars[i].time), value: y }]));
+			const overlay = (v: (x: Series) => (number | null)[], color: string) => feed(c.addSeries(LineSeries, { color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }), line(v));
 			if (!live.length) {
-				if (s.ind.includes("sma20")) overlay(sma(closes, 20), "#f2d04b");
-				if (s.ind.includes("sma50")) overlay(sma(closes, 50), "#f2a24b");
-				if (s.ind.includes("sma200")) overlay(sma(closes, 200), "#ff6fae");
-				if (s.ind.includes("ema20")) overlay(ema(closes, 20), "#c58bff");
-				if (s.ind.includes("boll")) { const b = bollinger(closes); overlay(b.map((x) => x?.up ?? null), "#5a6478"); overlay(b.map((x) => x?.low ?? null), "#5a6478"); }
+				if (s.ind.includes("sma20")) overlay((x) => sma(closes(x), 20), "#f2d04b");
+				if (s.ind.includes("sma50")) overlay((x) => sma(closes(x), 50), "#f2a24b");
+				if (s.ind.includes("sma200")) overlay((x) => sma(closes(x), 200), "#ff6fae");
+				if (s.ind.includes("ema20")) overlay((x) => ema(closes(x), 20), "#c58bff");
+				if (s.ind.includes("boll")) { overlay((x) => bollinger(closes(x)).map((b) => b?.up ?? null), "#5a6478"); overlay((x) => bollinger(closes(x)).map((b) => b?.low ?? null), "#5a6478"); }
 			}
 			if (s.ind.includes("volume") && d.bars.some((b) => b.volume)) {
 				const v = c.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false });
 				v.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-				v.setData(d.bars.map((b) => ({ time: T(b.time), value: b.volume, color: b.close >= b.open ? "rgba(47,208,138,.3)" : "rgba(240,82,95,.3)" })));
+				feed(v, (x) => x.bars.map((b) => ({ time: T(b.time), value: b.volume, color: b.close >= b.open ? "rgba(47,208,138,.3)" : "rgba(240,82,95,.3)" })));
 			}
 			if (s.ind.includes("rsi") && !live.length) {
 				const r = c.addSeries(LineSeries, { color: "#c58bff", lineWidth: 1, priceLineVisible: false }, 1);
-				r.setData(rsi(closes).flatMap((x, i) => (x === null ? [] : [{ time: T(d.bars[i].time), value: x }])));
+				feed(r, line((x) => rsi(closes(x))));
 				for (const p of [30, 70]) r.createPriceLine({ price: p, color: "#39414f", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
 				c.panes()[1]?.setHeight(110);
 			}
+			fills.forEach((f) => f(d));
 			if (view) c.timeScale().setVisibleLogicalRange(view); else c.timeScale().fitContent();
+			let cur = d;
 			c.subscribeCrosshairMove((p) => {
-				const i = p.time === undefined ? -1 : d.bars.findIndex((b) => T(b.time) === p.time);
-				const b = d.bars[i];
+				const i = p.time === undefined ? -1 : cur.bars.findIndex((b) => T(b.time) === p.time);
+				const b = cur.bars[i];
 				read.setText(b ? `O ${num(b.open)}  H ${num(b.high)}  L ${num(b.low)}  C ${num(b.close)}  Vol ${big(b.volume)}` : "");
 			});
+			if (!live.length) {
+				fastKey = key;
+				fast = (x) => {
+					cur = x;
+					fills.forEach((f) => f(x));
+					const k = change(x);
+					priceEl.setText(`${num(x.price)} ${x.currency ?? ""}`);
+					chEl.setText(`${pct(k)} ${s.range}`); chEl.className = tone(k);
+				};
+			}
 			const missing = others.filter((_, i) => !rest[i]);
 			note.setText(`Prices: Yahoo Finance, may be delayed. Moving averages and RSI count this chart's own bars (days, weeks or minutes).${live.length ? " Comparing shows percent change; moving averages, bands and RSI are hidden." : ""}${missing.length ? ` Not found: ${missing.join(", ")}.` : ""}`);
 		} catch (e) { if (!gone && me === run && !quiet) fail(box, e); }
 	}
 	void list(); void draw();
-	const stop = live(el, () => { void list(true); void draw(true); });
+	const stop = live(el, () => { void list(true); void draw(true); }, 10);
 	return () => { gone = true; stop(); window.clearTimeout(timer); chart?.remove(); el.removeClass("bm-split"); };
 };
 
@@ -215,6 +238,6 @@ const heat: Screen = (el, host: Host) => {
 		} catch (e) { if (!gone && !quiet) fail(box, e); }
 	};
 	void paint(false);
-	const stop = live(el, () => void paint(true));
+	const stop = live(el, () => void paint(true), 10);
 	return () => { gone = true; stop(); };
 };

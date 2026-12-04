@@ -35,7 +35,7 @@ export const RANGES: Record<string, [string, string]> = {
 interface YChart { chart: { result: { meta: Record<string, never>; timestamp?: number[]; indicators: { quote: Record<string, (number | null)[]>[] } }[] | null } }
 export async function series(symbol: string, range: string, interval?: string): Promise<Series> {
 	const [r, i] = RANGES[range] ?? [range, interval ?? "1d"];
-	const d = await get<YChart>(`https://query1.finance.yahoo.com/v8/finance/chart/${q(symbol)}?range=${r}&interval=${i}`, 1);
+	const d = await get<YChart>(`https://query1.finance.yahoo.com/v8/finance/chart/${q(symbol)}?range=${r}&interval=${i}`, 1 / 6); // 10 seconds: charts follow the market
 	const res = d.chart.result?.[0];
 	if (!res) throw new Error(`No data for ${symbol}`);
 	const m = res.meta as unknown as { symbol: string; longName?: string; shortName?: string; currency: string; regularMarketPrice: number; chartPreviousClose: number; fiftyTwoWeekHigh?: number; fiftyTwoWeekLow?: number; gmtoffset: number };
@@ -53,7 +53,7 @@ export interface Quote { symbol: string; price: number; change: number; spark: n
 export async function quotes(symbols: string[]): Promise<Map<string, Quote>> {
 	const out = new Map<string, Quote>();
 	for (let i = 0; i < symbols.length; i += 20) { // the feed takes at most 20 at a time
-		const d = await get<Record<string, { fulldayPrice?: number; fulldayChangePercent?: number; close?: (number | null)[] }>>(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols.slice(i, i + 20).map(q).join(",")}&range=1mo&interval=1d`, 2);
+		const d = await get<Record<string, { fulldayPrice?: number; fulldayChangePercent?: number; close?: (number | null)[] }>>(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols.slice(i, i + 20).map(q).join(",")}&range=1mo&interval=1d`, 1 / 6);
 		for (const [s, v] of Object.entries(d)) {
 			const spark = (v.close ?? []).filter((x): x is number => x !== null);
 			const last = spark[spark.length - 1], before = spark[spark.length - 2];
