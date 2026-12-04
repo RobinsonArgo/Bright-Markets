@@ -54,7 +54,7 @@ const CALCS: Record<string, Calc> = {
 		run: async (v, out) => {
 			const d = await series(v.symbol.toUpperCase(), v.range, "1mo");
 			const l = whatIf(d.bars.map((b) => b.close), n(v.lump), n(v.monthly)), e = l[l.length - 1];
-			if (!e) return;
+			if (!e) throw new Error(`No prices for ${v.symbol}`);
 			const g = e.paidIn ? (e.value / e.paidIn - 1) * 100 : 0;
 			out.empty();
 			result(out, [["Worth", usd(e.value)], ["Paid in", usd(e.paidIn)], ["Gain", pct(g, 1)]]);
@@ -75,21 +75,22 @@ export const moneyScreen: Screen = (el, host) => {
 		for (const [k, , def] of c.fields) v[k] ??= def;
 		box.createDiv({ cls: "bm-dim", text: c.about });
 		const form = box.createDiv("bm-form"), out = box.createDiv("bm-card");
+		// Builds the new result off screen and swaps it in, so the old one stays up while prices load.
 		const calc = () => void (async () => {
-			const me = ++run;
-			out.empty();
-			const tmp = out.createDiv();
-			if (id === "whatif") loading(tmp);
-			try { await c.run(v, tmp); } catch (e) { if (!gone && me === run) fail(tmp, e); }
-			if (me !== run) tmp.remove();
+			const me = ++run, tmp = createDiv();
+			if (!out.hasChildNodes()) { out.append(tmp); if (id === "whatif") loading(tmp); }
+			try { await c.run(v, tmp); } catch (e) { if (gone || me !== run) return; fail(tmp, e); }
+			if (!gone && me === run) out.replaceChildren(tmp);
 		})();
+		let wait = 0;
 		for (const [k, label, , type, options] of c.fields) {
 			const l = form.createEl("label"); l.createSpan({ text: label });
 			let i: HTMLInputElement | HTMLSelectElement;
 			if (type === "select") { const sel = l.createEl("select", "dropdown"); (options ?? "").split(",").forEach((o) => sel.createEl("option", { text: o, value: o })); i = sel; }
 			else i = l.createEl("input", { type: type === "date" ? "date" : "text" });
 			i.value = v[k];
-			i.addEventListener("change", () => { v[k] = i.value; void host.saveSettings(); calc(); });
+			// Recalculate as you type, after a short pause; the boxes themselves are never rebuilt.
+			i.addEventListener("input", () => { v[k] = i.value; window.clearTimeout(wait); wait = window.setTimeout(() => { void host.saveSettings(); calc(); }, 400); });
 		}
 		calc();
 		box.createDiv({ cls: "bm-src", text: "Math, not advice. Numbers stay in this vault's plugin settings." });
