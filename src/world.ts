@@ -2,7 +2,7 @@
 import { chokepoints, earthquakes, heatSpots, planes, positioning, predictions, quotes, views } from "./data";
 import { COAST, LAND } from "./land";
 import { EXCHANGES } from "./exchanges";
-import { pct, spark, type Host } from "./ui";
+import { live, pct, spark, type Host } from "./ui";
 
 interface Place { lat: number; lon: number; w: number }
 interface Agent { id: string; name: string; tile: string; color: [number, number, number]; lon: number; lat: number; h: number; go: string; places: Place[]; load: () => Promise<{ value: string; note: string; line: number[]; places: Place[] }> }
@@ -196,19 +196,22 @@ export function worldScene(el: HTMLElement, host: Host, go: (layer: string) => v
 	canvas.addEventListener("mousemove", (e) => { const a = near(e); canvas.toggleClass("bm-click", !!a); set(a?.id ?? ""); });
 	canvas.addEventListener("mouseleave", () => set(""));
 	canvas.addEventListener("click", (e) => { const a = near(e); if (a) open(a); });
-	for (const a of list) {
+	const fills = list.map((a) => {
 		const t = strip.createDiv("bm-wtile");
 		t.dataset.id = a.id;
 		t.createDiv({ cls: "bm-dim", text: a.tile });
 		const v = t.createDiv({ cls: "bm-wval", text: "…" }), note = t.createDiv({ cls: "bm-dim", text: "Loading" });
 		t.addEventListener("mouseenter", () => set(a.id)); t.addEventListener("mouseleave", () => set("")); t.addEventListener("click", () => open(a));
-		a.load().then((r) => {
+		return (quiet: boolean) => a.load().then((r) => {
 			if (gone) return;
 			a.places = norm(r.places); v.setText(r.value); note.setText(r.note); note.title = r.note;
+			t.querySelector("svg")?.remove();
 			if (r.line.length > 1) spark(t, r.line, 100, 22, `rgb(${a.color.join(",")})`);
 			if (still) draw(0);
-		}).catch((e: unknown) => { if (!gone) { v.setText("n/a"); note.setText(e instanceof Error ? e.message : String(e)); } });
-	}
+		}).catch((e: unknown) => { if (!gone && !quiet) { v.setText("n/a"); note.setText(e instanceof Error ? e.message : String(e)); } });
+	});
+	fills.forEach((f) => void f(false));
+	const stop = live(box, () => fills.forEach((f) => void f(true)));
 	const size = () => {
 		W = box.clientWidth; H = box.clientHeight;
 		strip.toggleClass("is-narrow", W < 900);
@@ -218,5 +221,5 @@ export function worldScene(el: HTMLElement, host: Host, go: (layer: string) => v
 	ro.observe(box);
 	size();
 	if (!still) raf = window.requestAnimationFrame(loop);
-	return () => { gone = true; window.cancelAnimationFrame(raf); ro.disconnect(); };
+	return () => { gone = true; stop(); window.cancelAnimationFrame(raf); ro.disconnect(); };
 }

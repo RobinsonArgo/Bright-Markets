@@ -3,7 +3,7 @@ import { chokeDays, chokepoints, companyJets, earthquakes, heatSpots, naturalEve
 import { EXCHANGES, isOpen } from "./exchanges";
 import { JETS } from "./jets";
 import { LAND } from "./land";
-import { chips, fail, lines, loading, num, pct, spark, tone, type Screen } from "./ui";
+import { chips, fail, lines, live, loading, num, pct, spark, tone, type Screen } from "./ui";
 import { worldScene } from "./world";
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
@@ -62,7 +62,7 @@ export const mapScreen: Screen = (el, host) => {
 	const holder = el.createDiv("bm-map"), scene = el.createDiv();
 	const left = el.createDiv("bm-side bm-left"), right = el.createDiv("bm-side bm-right"), zoom = el.createDiv("bm-zoom");
 	const top = el.createDiv("bm-maptop");
-	let gone = false, run = 0, map: L.Map | null = null, marks = L.layerGroup(), pins = L.layerGroup(), base: L.Layer | null = null, labels: L.Layer | null = null, endScene: (() => void) | null = null;
+	let gone = false, run = 0, map: L.Map | null = null, marks = L.layerGroup(), pins = L.layerGroup(), base: L.Layer | null = null, labels: L.Layer | null = null, endScene: (() => void) | null = null, moved = 0;
 
 	const pickLayer = (id: string) => { s.layer = id; void host.saveSettings(); show(); };
 	const layerChips = chips(top, LAYERS, (id) => id === s.layer, pickLayer);
@@ -77,6 +77,7 @@ export const mapScreen: Screen = (el, host) => {
 		L.control.scale({ position: "bottomleft" }).addTo(map);
 		const m = map, z = () => zoom.setText(`zoom ${m.getZoom().toFixed(1)}`);
 		map.on("zoomend", z); z();
+		map.on("moveend", () => { window.clearTimeout(moved); if (s.layer === "planes") moved = window.setTimeout(() => void load(true), 1500); }); // planes are asked for by what's in view
 		marks = L.layerGroup().addTo(map); pins = L.layerGroup().addTo(map);
 		setBase();
 		return map;
@@ -224,7 +225,6 @@ export const mapScreen: Screen = (el, host) => {
 			if (!ok()) return;
 			setStatus([["Positions", utc()], ["In view", list.length.toLocaleString()], ["Countries", String(new Set(list.map((a) => a.country)).size)]]);
 			types(left, BANDS.map(([n, c], i) => [n, c, list.filter((a) => band(a) === i).length]));
-			left.createEl("button", { text: "Refresh for this view" }).addEventListener("click", () => void load());
 			cols([`Company jets heard (${jets?.length ?? 0} of ${JETS.length})`, "", "", ""], null);
 			if (!jets) left.createDiv({ cls: "bm-dim", text: "Couldn't check the company jets." });
 			const found = (jets ?? []).flatMap((a) => { const j = JETS.find((x) => x[0] === a.id); return j ? [{ a, j }] : []; }).sort((x, y) => Number(x.a.ground) - Number(y.a.ground) || x.j[2].localeCompare(y.j[2]));
@@ -244,7 +244,7 @@ export const mapScreen: Screen = (el, host) => {
 				L.circleMarker([a.lat, a.lon], { radius: 11, color: "#f2d04b", weight: 1.5, fillColor: "#f2d04b", fillOpacity: 0.15 }).bindTooltip(`${j[2]} ${j[1]}`, { permanent: true, direction: "right", offset: [10, 0] }).on("click", () => openJet(a, j)).addTo(marks);
 				glyph("plane", a.lat, a.lon, a.track, "#f2d04b", 6, `${j[2]} ${j[1]}`, () => openJet(a, j));
 			}
-			left.createDiv({ cls: "bm-src", text: "Airfields count planes within 50 km and below 10,000 ft. Move or zoom, then refresh. Source: The OpenSky Network (anonymous daily limit)." });
+			left.createDiv({ cls: "bm-src", text: "Airfields count planes within 50 km and below 10,000 ft. Moving or zooming loads that area. Source: The OpenSky Network (anonymous daily limit)." });
 		},
 		exchanges: async (m, ok) => {
 			const qs = await quotes(EXCHANGES.map((x) => x.sym));
@@ -277,14 +277,16 @@ export const mapScreen: Screen = (el, host) => {
 	loaders.quakes = spots(true);
 	loaders.events = spots(false);
 
-	async function load() {
-		const me = ++run, m = ensureMap(), ok = () => {
+	/** quiet: an update in place. What's on screen, the picked place and the open panel stay until new data is in. */
+	async function load(quiet = false) {
+		const me = ++run, m = ensureMap(), scroll = left.scrollTop, ok = () => {
 			if (gone || me !== run) return false;
+			if (quiet) { marks.clearLayers(); status.empty(); window.requestAnimationFrame(() => { left.scrollTop = scroll; }); }
 			left.empty();
 			return true;
 		};
-		marks.clearLayers(); pins.clearLayers(); loading(left); status.empty();
-		try { await (loaders[s.layer] ?? loaders.ships)(m, ok); } catch (e) { if (!gone && me === run) fail(left, e); }
+		if (!quiet) { marks.clearLayers(); pins.clearLayers(); loading(left); status.empty(); }
+		try { await (loaders[s.layer] ?? loaders.ships)(m, ok); } catch (e) { if (!gone && me === run && !quiet) fail(left, e); }
 	}
 	function show() {
 		layerChips.querySelectorAll<HTMLElement>("button").forEach((b) => b.toggleClass("is-on", b.dataset.id === s.layer));
@@ -298,7 +300,8 @@ export const mapScreen: Screen = (el, host) => {
 		void load();
 	}
 	show();
+	const stop = live(el, () => { if (s.layer !== "world") void load(true); });
 	const ro = new ResizeObserver(() => { el.style.setProperty("--bm-top", `${top.offsetHeight + 6}px`); if (s.layer !== "world") map?.invalidateSize(); });
 	ro.observe(el); ro.observe(top);
-	return () => { gone = true; ro.disconnect(); endScene?.(); map?.remove(); el.removeClass("bm-mapwrap"); };
+	return () => { gone = true; stop(); window.clearTimeout(moved); ro.disconnect(); endScene?.(); map?.remove(); el.removeClass("bm-mapwrap"); };
 };

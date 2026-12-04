@@ -646,7 +646,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .bm-root.view-content { padding: 0; background: #05070b; color: #d7dbe4; font-size: 12px; display: flex; flex-direction: column; overflow: hidden; }
 .bm-root .bm-top, .bm-root .bm-bar0 { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid #161b25; flex: none; flex-wrap: wrap; }
 .bm-root .bm-brand { letter-spacing: .18em; font-size: 10px; color: #8b93a5; }
-.bm-root .bm-refresh { margin-left: auto; }
 .bm-root button { background: transparent; box-shadow: none; border: 1px solid transparent; color: #8b93a5; height: auto; padding: 3px 8px; font-size: 11px; border-radius: 4px; cursor: pointer; }
 .bm-root button:hover { color: #fff; border-color: #2a3242; }
 .bm-root .bm-chips { display: flex; flex-wrap: wrap; gap: 2px; }

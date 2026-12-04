@@ -89,6 +89,11 @@ export function fail(el: HTMLElement, e: unknown) {
 	el.createDiv({ cls: "bm-msg", text: `Couldn't load this: ${e instanceof Error ? e.message : String(e)}` });
 }
 export function loading(el: HTMLElement) { el.empty(); el.createDiv({ cls: "bm-msg", text: "Loading…" }); }
+/** Run `fn` every minute while `el` is on screen. Each source's cache time in data.ts decides how often it's really asked. */
+export function live(el: HTMLElement, fn: () => void): () => void {
+	const t = window.setInterval(() => { if (!el.ownerDocument.hidden && el.isShown()) fn(); }, 60000);
+	return () => window.clearInterval(t);
+}
 /** Green-red or purple-teal shade for a value from -1 to 1. */
 export function shade(v: number, warm: [number, number, number], cool: [number, number, number]) {
 	const c = v >= 0 ? cool : warm, a = Math.min(1, Math.abs(v));

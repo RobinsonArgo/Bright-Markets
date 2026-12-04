@@ -21,7 +21,6 @@ async function getText(url: string, minutes: number): Promise<string> {
 	cache.set(url, { at: Date.now(), body: r.text });
 	return r.text;
 }
-export const clearCache = () => cache.clear();
 const q = encodeURIComponent;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 const DAY = 86400000;

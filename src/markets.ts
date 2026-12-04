@@ -1,7 +1,7 @@
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, PriceScaleMode, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import { bollinger, ema, rsi, sma } from "./calc";
 import { quotes, RANGES, searchSymbols, series, type Quote } from "./data";
-import { big, chips, fail, loading, num, pct, shade, spark, tone, type Host, type Screen } from "./ui";
+import { big, chips, fail, live, loading, num, pct, shade, spark, tone, type Host, type Screen } from "./ui";
 
 const GROUPS: Record<string, [string, string][]> = {
 	Indexes: [["^GSPC", "S&P 500"], ["^IXIC", "Nasdaq"], ["^DJI", "Dow"], ["^RUT", "Russell 2000"], ["^VIX", "VIX"], ["^FTSE", "FTSE 100"], ["^GDAXI", "DAX"], ["^N225", "Nikkei 225"], ["^HSI", "Hang Seng"]],
@@ -66,13 +66,14 @@ const charts: Screen = (el, host) => {
 			} catch (e) { fail(hits, e); }
 		})(), 300);
 	});
-	async function list() {
+	async function list(quiet = false) {
 		const me = ++listRun;
 		const items: [string, string][] = s.group === "My list" ? host.settings.watch.map((x) => [x, ""]) : GROUPS[s.group] ?? [];
-		loading(listBox);
+		if (!quiet) loading(listBox);
 		try {
 			const qs = await quotes(items.map((x) => x[0]));
 			if (gone || me !== listRun) return;
+			const scroll = listBox.scrollTop;
 			listBox.empty();
 			if (!items.length) listBox.createDiv({ cls: "bm-msg", text: "Your list is empty. Find something above, then add it with the star." });
 			for (const [sym, name] of items) {
@@ -84,7 +85,8 @@ const charts: Screen = (el, host) => {
 				r.toggleClass("is-on", sym === s.symbol);
 				r.addEventListener("click", () => { listBox.querySelectorAll(".is-on").forEach((x) => x.removeClass("is-on")); r.addClass("is-on"); pick(sym); });
 			}
-		} catch (e) { if (!gone && me === listRun) fail(listBox, e); }
+			listBox.scrollTop = scroll;
+		} catch (e) { if (!gone && me === listRun && !quiet) fail(listBox, e); }
 	}
 	const pick = (sym: string) => { s.symbol = sym; void host.saveSettings(); void draw(); };
 
@@ -100,14 +102,16 @@ const charts: Screen = (el, host) => {
 	const box = main.createDiv("bm-chart");
 	const note = main.createDiv("bm-src");
 
-	async function draw() {
+	/** quiet: an update in place. The old chart and its zoom stay until the new prices are in. */
+	async function draw(quiet = false) {
 		const me = ++run;
-		chart?.remove(); chart = null;
-		loading(box); head.empty(); note.empty();
+		const view = quiet ? chart?.timeScale().getVisibleLogicalRange() : null;
+		if (!quiet) { chart?.remove(); chart = null; loading(box); head.empty(); note.empty(); }
 		try {
 			const others = s.compare.split(",").map((x) => x.trim().toUpperCase()).filter((x) => x && x !== s.symbol).slice(0, 5);
 			const [d, ...rest] = await Promise.all([series(s.symbol, s.range), ...others.map((o) => series(o, s.range).catch(() => null))]);
 			if (gone || me !== run) return;
+			chart?.remove(); chart = null; head.empty(); note.empty();
 			box.empty();
 			if (!d.bars.length) { box.createDiv({ cls: "bm-msg", text: "No prices for this range yet." }); return; }
 			const first = s.range === "1D" ? d.prev : d.bars[0].close, ch = (d.price / first - 1) * 100;
@@ -167,7 +171,7 @@ const charts: Screen = (el, host) => {
 				for (const p of [30, 70]) r.createPriceLine({ price: p, color: "#39414f", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
 				c.panes()[1]?.setHeight(110);
 			}
-			c.timeScale().fitContent();
+			if (view) c.timeScale().setVisibleLogicalRange(view); else c.timeScale().fitContent();
 			c.subscribeCrosshairMove((p) => {
 				const i = p.time === undefined ? -1 : d.bars.findIndex((b) => T(b.time) === p.time);
 				const b = d.bars[i];
@@ -175,20 +179,22 @@ const charts: Screen = (el, host) => {
 			});
 			const missing = others.filter((_, i) => !rest[i]);
 			note.setText(`Prices: Yahoo Finance, may be delayed. Moving averages and RSI count this chart's own bars (days, weeks or minutes).${live.length ? " Comparing shows percent change; moving averages, bands and RSI are hidden." : ""}${missing.length ? ` Not found: ${missing.join(", ")}.` : ""}`);
-		} catch (e) { if (!gone && me === run) fail(box, e); }
+		} catch (e) { if (!gone && me === run && !quiet) fail(box, e); }
 	}
 	void list(); void draw();
-	return () => { gone = true; window.clearTimeout(timer); chart?.remove(); el.removeClass("bm-split"); };
+	const stop = live(el, () => { void list(true); void draw(true); });
+	return () => { gone = true; stop(); window.clearTimeout(timer); chart?.remove(); el.removeClass("bm-split"); };
 };
 
 const heat: Screen = (el, host: Host) => {
 	let gone = false;
 	const box = el.createDiv("bm-scroll");
 	loading(box);
-	void (async () => {
+	const paint = async (quiet: boolean) => {
 		try {
 			const qs = await quotes(Object.values(HEAT).flat());
 			if (gone) return;
+			const scroll = box.scrollTop;
 			box.empty();
 			const grid = box.createDiv("bm-heat");
 			for (const [sector, syms] of Object.entries(HEAT)) {
@@ -205,7 +211,10 @@ const heat: Screen = (el, host: Host) => {
 				}
 			}
 			box.createDiv({ cls: "bm-src", text: "Large US companies, latest session. Tiles are the same size (not sized by company value), and sector numbers are plain averages. Click one to chart it. Prices: Yahoo Finance." });
-		} catch (e) { if (!gone) fail(box, e); }
-	})();
-	return () => { gone = true; };
+			box.scrollTop = scroll;
+		} catch (e) { if (!gone && !quiet) fail(box, e); }
+	};
+	void paint(false);
+	const stop = live(el, () => void paint(true));
+	return () => { gone = true; stop(); };
 };

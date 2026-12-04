@@ -1,5 +1,5 @@
 import { positioning, predictions, views, type Bet, type Cot } from "./data";
-import { big, chips, fail, lines, loading, pct, shade, spark, svg, tone, type Screen } from "./ui";
+import { big, chips, fail, lines, live, loading, pct, shade, spark, svg, tone, type Screen } from "./ui";
 
 export const positioningScreen: Screen = (el) => {
 	let gone = false;
@@ -56,19 +56,21 @@ export const positioningScreen: Screen = (el) => {
 };
 
 export const predictionsScreen: Screen = (el) => {
-	let gone = false, topic = "Economy";
+	let gone = false, topic = "Economy", picked = "";
 	el.addClass("bm-split");
 	const left = el.createDiv("bm-watch"), main = el.createDiv("bm-main bm-scroll");
 	loading(main);
-	void (async () => {
+	const load = async (quiet: boolean) => {
 		try {
 			const all = await predictions();
 			if (gone) return;
 			const TOPICS = ["All", "Economy", "Politics", "Crypto", "Tech", "Sports"].filter((t) => t === "All" || all.some((b) => b.tags.includes(t)));
 			if (!TOPICS.includes(topic)) topic = "All";
-			main.empty();
+			const scroll = main.scrollTop;
+			main.empty(); left.empty();
 			const tiles = main.createDiv("bm-tiles bm-bets"), one = main.createDiv("bm-card");
 			const open = (b: Bet) => {
+				picked = b.slug;
 				one.empty();
 				one.createDiv({ cls: "bm-h", text: b.title });
 				one.createDiv({ cls: "bm-dim", text: `$${big(b.volume)} traded in 24 hours${b.end ? ` · ends ${b.end}` : ""}` });
@@ -95,14 +97,18 @@ export const predictionsScreen: Screen = (el) => {
 					t.createDiv({ text: b.title }); t.createDiv({ cls: "bm-sym", text: `${o.p.toFixed(0)}% ${o.name}` });
 					t.addEventListener("click", () => open(b));
 				}
-				if (some[0]) open(some[0]);
+				const keep = some.find((b) => b.slug === picked) ?? some[0];
+				if (keep) open(keep);
 			};
-			chips(left, TOPICS.map((t) => [t, t]), (id) => id === topic, (id) => { topic = id; paint(); });
+			chips(left, TOPICS.map((t) => [t, t]), (id) => id === topic, (id) => { topic = id; picked = ""; paint(); });
 			const list = left.createDiv("bm-list");
 			paint();
-		} catch (e) { if (!gone) fail(main, e); }
-	})();
-	return () => { gone = true; el.removeClass("bm-split"); };
+			main.scrollTop = scroll;
+		} catch (e) { if (!gone && !quiet) fail(main, e); }
+	};
+	void load(false);
+	const stop = live(el, () => void load(true));
+	return () => { gone = true; stop(); el.removeClass("bm-split"); };
 };
 
 export const attentionScreen: Screen = (el, host) => {

@@ -1,5 +1,4 @@
 import { ItemView, Plugin, type WorkspaceLeaf } from "obsidian";
-import { clearCache } from "./data";
 import { brainScreen } from "./brain";
 import { mapScreen } from "./map";
 import { marketsScreen } from "./markets";
@@ -60,7 +59,6 @@ class MarketsView extends ItemView {
 		const body = el.createDiv("bm-body");
 		const show = () => { this.off?.(); body.empty(); body.className = "bm-body"; this.off = (TABS[s.tab] ?? TABS.map)[1](body, this.host); };
 		chips(top, Object.entries(TABS).map(([k, t]) => [k, t[0]]), (id) => id === s.tab, (id) => { s.tab = id; void this.host.saveSettings(); show(); });
-		top.createEl("button", { cls: "bm-refresh", text: "Refresh" }).addEventListener("click", () => { clearCache(); show(); });
 		show();
 		this.fit();
 	}
