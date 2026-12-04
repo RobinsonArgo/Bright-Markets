@@ -1,6 +1,6 @@
 # Bright Markets
 
-Market data in one Obsidian tab: a live world map, stock charts, positioning, prediction markets, public attention and a personal finance calculator. No account and no API key. Desktop only.
+Market data in one Obsidian tab: a live world map, stock charts, positioning, prediction markets, public attention and a personal finance calculator. No account and no API key. Works on desktop and mobile.
 
 ## Tabs
 
