@@ -1,9 +1,10 @@
-import { ItemView, Plugin, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, Plugin, type WorkspaceLeaf } from "obsidian";
 import { brainScreen } from "./brain";
 import { mapScreen } from "./map";
 import { marketsScreen } from "./markets";
 import { moneyScreen } from "./money";
 import { attentionScreen, positioningScreen, predictionsScreen } from "./panels";
+import { STARTER, mergeList, newStarter } from "./starter";
 import { chips, type Host, type Screen, type Settings } from "./ui";
 
 const VIEW = "bright-markets";
@@ -69,6 +70,10 @@ export default class BrightMarkets extends Plugin implements Host {
 	async onload() {
 		const d = ((await this.loadData()) ?? {}) as Partial<Settings>;
 		this.settings = { ...structuredClone(DEFAULTS), ...d, market: { ...DEFAULTS.market, ...d.market }, map: { ...DEFAULTS.map, ...d.map } };
+		await this.applyStarter();
+		const fromSetup = (f: { path: string }) => { if (f.path === STARTER) void this.applyStarter(); };
+		this.registerEvent(this.app.vault.on("create", fromSetup));
+		this.registerEvent(this.app.vault.on("modify", fromSetup));
 		this.registerView(VIEW, (leaf) => new MarketsView(leaf, this));
 		this.addRibbonIcon("line-chart", "Open markets", () => void this.open());
 		this.addCommand({ id: "open", name: "Open markets", callback: () => void this.open() });
@@ -80,4 +85,14 @@ export default class BrightMarkets extends Plugin implements Host {
 		await workspace.revealLeaf(leaf);
 	}
 	async saveSettings() { await this.saveData(this.settings); }
+
+	/** Watch list from Argo-Link setup (raw/Profile/Add-ons.json): the student's companies and fields first, then the defaults. */
+	async applyStarter() {
+		const st = await newStarter<{ watch?: string[] }>(this.app, "markets", this.settings.starterMade);
+		if (!st?.data.watch?.length) return;
+		this.settings.watch = mergeList(st.data.watch.map((w) => w.toUpperCase()), this.settings.watch);
+		this.settings.starterMade = st.made;
+		await this.saveSettings();
+		new Notice("Bright Markets: watch list set from your Argo-Link setup.");
+	}
 }

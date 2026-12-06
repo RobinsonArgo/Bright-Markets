@@ -2,6 +2,8 @@
 
 Market data in one Obsidian tab: a live world map, stock charts, positioning, prediction markets, public attention and a personal finance calculator. No account and no API key. Works on desktop and mobile.
 
+In an [Argo-Link](https://github.com/RobinsonArgo/Argo-Link) vault, `/setup` puts the companies you're aiming for and funds for your fields at the front of your watch list (from `raw/Profile/Add-ons.json`, applied once; your later changes stay). It works in any vault.
+
 ## Tabs
 
 | Tab | What it shows |

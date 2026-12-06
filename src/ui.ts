@@ -8,6 +8,7 @@ export interface Settings {
 	articles: string[];
 	money: Record<string, Record<string, string>>;
 	moneyTab: string;
+	starterMade?: string; // when Argo-Link setup's watch list was last applied
 }
 export interface Host extends Plugin { settings: Settings; saveSettings(): Promise<void> }
 /** One tab's screen. `el` is empty when build runs; cleanup runs when the tab is left. */
