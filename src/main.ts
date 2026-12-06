@@ -5,6 +5,7 @@ import { marketsScreen } from "./markets";
 import { moneyScreen } from "./money";
 import { attentionScreen, positioningScreen, predictionsScreen } from "./panels";
 import { STARTER, mergeList, newStarter } from "./starter";
+import { WelcomeModal } from "./welcome";
 import { chips, type Host, type Screen, type Settings } from "./ui";
 
 const VIEW = "bright-markets";
@@ -77,14 +78,32 @@ export default class BrightMarkets extends Plugin implements Host {
 		this.registerView(VIEW, (leaf) => new MarketsView(leaf, this));
 		this.addRibbonIcon("line-chart", "Open markets", () => void this.open());
 		this.addCommand({ id: "open", name: "Open markets", callback: () => void this.open() });
+		this.addCommand({ id: "welcome", name: "Choose fields and companies to watch", callback: () => void this.welcome(true) });
 	}
 	async open() {
+		await this.welcome();
 		const { workspace } = this.app;
 		const leaf = workspace.getLeavesOfType(VIEW)[0] ?? workspace.getLeaf("tab");
 		await leaf.setViewState({ type: VIEW, active: true });
 		await workspace.revealLeaf(leaf);
 	}
 	async saveSettings() { await this.saveData(this.settings); }
+
+	/** The first time Markets opens without Argo-Link setup: ask which fields and companies to watch. */
+	async welcome(force = false) {
+		if (!force && (this.settings.starterMade || this.settings.welcomed)) return;
+		this.settings.welcomed = true;
+		await this.saveSettings();
+		await new Promise<void>((resolve) => {
+			const m = new WelcomeModal(this.app, async (symbols, missed) => {
+				if (symbols.length) this.settings.watch = mergeList(symbols.map((x) => x.toUpperCase()), this.settings.watch);
+				await this.saveSettings();
+				if (symbols.length) new Notice(`Bright Markets: ${symbols.length} added to your watch list.` + (missed.length ? ` Not on the stock market (or not found): ${missed.join(", ")}.` : ""));
+			});
+			m.onClose = () => { m.contentEl.empty(); resolve(); };
+			m.open();
+		});
+	}
 
 	/** Watch list from Argo-Link setup (raw/Profile/Add-ons.json): the student's companies and fields first, then the defaults. */
 	async applyStarter() {

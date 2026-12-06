@@ -752,3 +752,5 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .bm-root .bm-bpeer { display: grid; grid-template-columns: 56px 1fr; padding: 4px 6px; cursor: pointer; } .bm-root .bm-bpeer:hover { background: #10151f; }
 .bm-root .bm-blog { position: absolute; left: 10px; right: 10px; bottom: 6px; height: 92px; overflow: hidden; background: rgba(5,7,11,.85); border: 1px solid #1f2632; font: 10.5px/17px ui-monospace, Menlo, monospace; }
 .bm-root .bm-blogh { display: flex; justify-content: space-between; background: #ffb000; color: #0a0a0a; font-weight: 600; padding: 0 8px; min-height: 17px; } .bm-root .bm-blog > div:last-child { padding: 2px 8px; white-space: nowrap; }
+
+.bm-welcome-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }

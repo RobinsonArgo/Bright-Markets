@@ -9,6 +9,7 @@ export interface Settings {
 	money: Record<string, Record<string, string>>;
 	moneyTab: string;
 	starterMade?: string; // when Argo-Link setup's watch list was last applied
+	welcomed?: boolean; // the first-open questions were shown
 }
 export interface Host extends Plugin { settings: Settings; saveSettings(): Promise<void> }
 /** One tab's screen. `el` is empty when build runs; cleanup runs when the tab is left. */
